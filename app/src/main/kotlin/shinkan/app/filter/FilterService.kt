@@ -57,9 +57,12 @@ class FilterService : VpnService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Every start comes through startForegroundService, which must end in startForeground, a
+        // filter already up included: a Galaxy Tab on Android 16 raised an ANR after ten seconds
+        // when a reload skipped it (2026-11-30, a game's session applying the hold). Shown again
+        // with the same notice, it changes nothing on screen.
+        startForeground(NOTICE_ID, notice())
         blocklist.set(BlocklistStore(this).blocklist)
-        // Every start comes through startForegroundService, which must end in startForeground:
-        // a reload of a filter that is not up yet starts it.
         if (tun == null) start()
         return START_STICKY
     }

@@ -112,10 +112,18 @@ class DeviceHold(private val context: Context) {
      * On the open device the device's launcher is the home, and Shinkan pins
      * itself for a rest alone (§4.7). On both, the [game] of a session is the one
      * other package lock task may hold (§4.8): taken out, its task is ended by
-     * the system.
+     * the system. On the closed device, while a session runs, lock task shows the
+     * Home button too: Shinkan is the home, so Home leaves the game for it, which
+     * ends the session, and a game that keeps Back for itself is left that way
+     * (found 2026-11-30 with a Unity game on the owner's tablet). Not on the open
+     * device: there Home starts a second Shinkan in a home task, which cannot end
+     * the pin the first one started (found on the emulator the same day).
      */
     private fun applyHome(policy: Policy, game: String?) {
         val pinnable = listOfNotNull(context.packageName, game).toTypedArray()
+        // The keyguard always stays (below); the Home button only for a game's session on the closed device.
+        val features = DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD or
+            (if (game != null && policy.mode == Mode.CLOSED) DevicePolicyManager.LOCK_TASK_FEATURE_HOME else 0)
         val home = IntentFilter(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_HOME)
             addCategory(Intent.CATEGORY_DEFAULT)
@@ -127,7 +135,7 @@ class DeviceHold(private val context: Context) {
                 dpm.setLockTaskPackages(admin, pinnable)
                 // The keyguard stays, behind the home (which shows over it), so a parent can unlock with the
                 // device PIN from a door after a boot (SPEC §4.1); nothing else of the system in lock task.
-                dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD)
+                dpm.setLockTaskFeatures(admin, features)
             }
             Mode.OPEN -> {
                 dpm.clearPackagePersistentPreferredActivities(admin, context.packageName)
@@ -139,7 +147,7 @@ class DeviceHold(private val context: Context) {
                 // door at *Open now* (found 2026-11-04). MainActivity leaves lock task itself.
                 dpm.setLockTaskPackages(admin, pinnable)
                 // The keyguard stays: the rest page is under it, and the lock screen keeps its emergency call.
-                dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD)
+                dpm.setLockTaskFeatures(admin, features)
             }
         }
     }

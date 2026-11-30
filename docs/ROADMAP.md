@@ -1193,12 +1193,14 @@ pins the rest page. `app`: `plan/GameSession` (resume, `setLockTaskPackages`
 with the game, `startLockTask` on the open device, the launch intent in a task
 of its own; `MainActivity.onResume` ends it); `PlanClock` counts the session;
 `DeviceHold` suspends every game but the session's while the plan allows it,
-and brings Shinkan back when it stops; `GamesPage`, the third door on the home
-wearing its games' own icons; the editor's *Games* section, every door offered
+and brings Shinkan back when it stops; `GamesPage`, the games by their own
+icons behind the third door; the editor's *Games* section, every door offered
 to every budget, the games offered when the span opens `games`.
 
-No door mark was drawn: the Games door wears its games' launcher icons, and
-names itself in the editor (machine rule 15).
+The Games door first wore its games' launcher icons; at the owner's word the
+same day it has a mark in the style of the globe and the screen: a gamepad
+painted by Gemini from those two as references, keyed to a mask (machine rule 15:
+no mark is drawn in code), the painting kept in `art/door_games.webp`.
 
 **Checked** on `shinkan-test`, 2026-11-30, with a repacked LogicLike
 (`com.logicappkids` 2.104.0, React Native) as the game. Closed device,

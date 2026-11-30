@@ -852,9 +852,10 @@ and says *Budget used up* and when it next opens. Each door carries its drawn ma
 above its name, a globe for the browser and a screen with the play sign
 for the player (`res/drawable/door_*.xml`), in the button's own colour, so
 a greyed door greys its mark. A third door, *Games*, stands when the parent
-named games and one of them is on the device (§4.8): it carries up to three of
-its games' own launcher icons in place of a drawn mark, greyed with the door,
-and says what is left of the budget that binds it. Behind it the games by icon
+named games and one of them is on the device (§4.8): its mark is a gamepad in
+the style of the other two, painted and keyed to a mask
+(`res/drawable-nodpi/door_games.png`, the painting in `art/`), tinted and greyed
+as they are, and it says what is left of the budget that binds it. Behind it the games by icon
 and name, each with what is left of its own budgets, or greyed with what stops
 it and when it opens (`Policy.nextGameOpening`); a tap plays it. Back does
 nothing on the home; a door returns to it on Back or *Close*.

@@ -62,7 +62,12 @@ class DeviceHold(private val context: Context) {
         // A rest takes the screen, and takes it back on every application: the screen coming on, a boot (SPEC §4.7).
         // So does the end of a game's session the plan shut: the game left lock task above, and Shinkan comes back (SPEC §4.8).
         val shut = GameSession.game != null && game == null
-        if ((policy.mode == Mode.OPEN && policy.pinnedAt(now, state)) || shut) {
+        // And the closed home takes the front whenever no game is played: when Shinkan's process
+        // restarts (an update, a crash) the system resumes the latest other task, and a task of an
+        // app that cannot be suspended (Settings, on a Galaxy Tab the Play Store) would come up
+        // unpinned (found 2026-11-30). A door is a page of the same activity: nothing changes there.
+        val home = policy.mode == Mode.CLOSED && GameSession.game == null
+        if ((policy.mode == Mode.OPEN && policy.pinnedAt(now, state)) || shut || home) {
             context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }

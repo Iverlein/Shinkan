@@ -126,13 +126,47 @@ class PolicyTest {
     @Test fun `a span's budget refuses what it cannot mean`() {
         fun problem(line: String) = assertThrows(PolicyText.Malformed::class.java) { PolicyText.parse("plan mon\n  $line") }.problem
         assertEquals(TextProblem.DOOR_REPEATED, problem("10:00-12:00 player player 60"))
-        assertEquals(TextProblem.DOOR_REPEATED, problem("10:00-12:00 player 60 browser,player 30"))
         assertEquals(TextProblem.BUDGET_MINUTES, problem("10:00-12:00 player 0"))
         assertEquals(TextProblem.BUDGET_MINUTES, problem("10:00-12:00 player rest 30"))
         assertEquals(TextProblem.BUDGET_MINUTES, problem("10:00-12:00 browser,player"))
         assertEquals(TextProblem.REST, problem("10:00-12:00 player 60 rest"))
         assertEquals(TextProblem.REST, problem("10:00-12:00 player 60 rest soon"))
         assertEquals(TextProblem.UNKNOWN_DOOR, problem("10:00-12:00 player 60 tv"))
+    }
+
+    @Test fun `games and their budgets are written back as read`() {
+        val text = """
+            mode closed
+            plan mon
+              10:00-19:00 browser,player,games 45 rest 30 games 20 com.example.puzzle 10
+            game com.example.puzzle
+            game org.example.fish
+        """.trimIndent()
+        val p = PolicyText.parse(text)
+        assertEquals(listOf("com.example.puzzle", "org.example.fish"), p.games)
+        val budgets = p.plans[0].spans[0].budgets
+        assertEquals(setOf(Door.BROWSER, Door.PLAYER, Door.GAMES), budgets[0].doors)
+        assertEquals(Budget(setOf(Door.GAMES), 20), budgets[1])
+        assertEquals(Budget(emptySet(), 10, games = setOf("com.example.puzzle")), budgets[2])
+        assertEquals(text + "\n", PolicyText.render(p))
+    }
+
+    @Test fun `a door may be counted by two budgets of a span, never counted and free`() {
+        val span = PolicyText.parse("plan mon\n  10:00-12:00 browser,player 60 player 30").plans[0].spans[0]
+        assertEquals(2, span.budgets.size)
+        assertEquals(setOf(Door.BROWSER, Door.PLAYER), span.doors)
+    }
+
+    @Test fun `a game refuses what it cannot mean`() {
+        fun problem(text: String) = assertThrows(PolicyText.Malformed::class.java) { PolicyText.parse(text) }
+        assertEquals(TextProblem.GAME, problem("game fish").problem)
+        assertEquals(TextProblem.GAME, problem("game a.b c.d").problem)
+        assertEquals(TextProblem.GAME_WITHOUT_MINUTES, problem("plan mon\n  10:00-12:00 games com.a.b\ngame com.a.b").problem)
+        assertEquals(TextProblem.GAME_DOOR, problem("plan mon\n  10:00-12:00 player com.a.b 10\ngame com.a.b").problem)
+        val unknown = problem("mode closed\nplan mon\n  10:00-12:00 games com.a.b 10")
+        assertEquals(TextProblem.UNKNOWN_GAME, unknown.problem)
+        assertEquals(3, unknown.line)
+        assertEquals("com.a.b", unknown.detail)
     }
 
     @Test fun `restrictions default when none are written, none is none`() {

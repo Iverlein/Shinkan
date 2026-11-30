@@ -17,6 +17,8 @@ import java.time.LocalTime
  * outside their [windows], and the plans speak of [Door.DEVICE]. A policy with
  * no plan at all sets no time: every door is open. [volumes] are ceilings in
  * percent of the media stream (§4.6); [start] is the browser's start page.
+ * [games] are the packages behind the [Door.GAMES] door, in the order the child
+ * sees them (§4.8): each is suspended but while a session of it runs.
  */
 data class Policy(
     val mode: Mode = Mode.CLOSED,
@@ -29,6 +31,8 @@ data class Policy(
     val start: String? = null,
     /** What a package is refused whatever it asks (SPEC §4.5), by package. */
     val denied: Map<String, Set<Capability>> = emptyMap(),
+    /** The games behind the Games door (SPEC §4.8), by package, in order. */
+    val games: List<String> = emptyList(),
 ) {
     init {
         val days = plans.flatMap { it.days }
@@ -44,7 +48,20 @@ data class Policy(
         if (plans.isEmpty()) return Door.entries.toSet()
         val s = resolve(now, state)
         val span = spanAt(now, s) ?: return emptySet()
-        return span.doors - stopped(span, s)
+        return span.doors - stopped(span, s).flatMap { it.doors }.toSet()
+    }
+
+    /**
+     * Whether the game [pkg] may be played at [now] (SPEC §4.8): it is one of
+     * [games], the Games door is usable ([doorsAt]), and no budget that counts
+     * the game by its package is stopped.
+     */
+    fun gameOpenAt(pkg: String, now: LocalDateTime, state: PlanState = PlanState()): Boolean {
+        if (pkg !in games || Door.GAMES !in doorsAt(now, state)) return false
+        if (plans.isEmpty()) return true
+        val s = resolve(now, state)
+        val span = spanAt(now, s) ?: return true
+        return stopped(span, s).none { pkg in it.games }
     }
 
     /**
@@ -99,44 +116,53 @@ data class Policy(
      * passes from one span into the next. A budget used up ends at the moment it
      * ran out, in its rest, or else its doors stay shut to the span's end.
      */
-    fun count(now: LocalDateTime, state: PlanState, door: Door, seconds: Long): PlanState {
+    fun count(now: LocalDateTime, state: PlanState, door: Door, seconds: Long): PlanState =
+        count(now, state, InUse(setOf(door)), seconds)
+
+    /**
+     * [seconds] of [use] up to [now], as [count] for one door: every budget that
+     * counts any of its doors or its game takes the seconds once (SPEC §4.7, §4.8).
+     */
+    fun count(now: LocalDateTime, state: PlanState, use: InUse, seconds: Long): PlanState {
         if (seconds <= 0 || plans.isEmpty()) return resolve(now, state)
         var t = now.minusSeconds(seconds)
         // A state of a later span than the seconds' start cannot be walked back: all of them go to now.
         val start = resolve(t, state)
-        if (start.day == state.day && start.span < state.span) return countIn(now, state, door, seconds)
+        if (start.day == state.day && start.span < state.span) return countIn(now, state, use, seconds)
         var s = state
         var left = seconds
         while (true) {
-            val edge = nextChange(t, s, withBudget = false)?.takeIf { it < now } ?: return countIn(now, s, door, left)
+            val edge = nextChange(t, s, withBudget = false)?.takeIf { it < now } ?: return countIn(now, s, use, left)
             val part = Duration.between(t, edge).seconds.coerceIn(0, left)
             // The seconds up to an edge belong to the moment before it: at the edge itself the next span holds.
-            if (part > 0) s = countIn(edge.minusNanos(1), s, door, part)
+            if (part > 0) s = countIn(edge.minusNanos(1), s, use, part)
             left -= part
             s = resolve(edge, s)
             t = edge
         }
     }
 
-    /** [seconds] of use of [door] ending at [now], all of them in the span of [now]. */
-    private fun countIn(now: LocalDateTime, state: PlanState, door: Door, seconds: Long): PlanState {
+    /** [seconds] of [inUse] ending at [now], all of them in the span of [now], added to each budget that counts it. */
+    private fun countIn(now: LocalDateTime, state: PlanState, inUse: InUse, seconds: Long): PlanState {
         val s = resolve(now, state)
         val span = spanAt(now, s) ?: return s
-        val i = span.budgets.indexOfFirst { door in it.doors }
-        if (i < 0 || seconds <= 0) return s
-        val budget = span.budgets[i]
-        val use = s.uses[i] ?: Use()
-        if (use.resting || use.spent >= budget.seconds) return s
-        val total = use.spent + seconds
-        if (total < budget.seconds) return s.copy(uses = s.uses + (i to use.copy(spent = total)))
-        val ranOut = now.minusSeconds(total - budget.seconds)
-        return resolve(now, s.copy(uses = s.uses + (i to spent(budget, ranOut))))
+        if (seconds <= 0) return s
+        var uses = s.uses
+        span.budgets.forEachIndexed { i, budget ->
+            if (!budget.counts(inUse)) return@forEachIndexed
+            val use = uses[i] ?: Use()
+            if (use.resting || use.spent >= budget.seconds) return@forEachIndexed
+            val total = use.spent + seconds
+            uses = uses + (i to if (total < budget.seconds) use.copy(spent = total) else spent(budget, now.minusSeconds(total - budget.seconds)))
+        }
+        return resolve(now, s.copy(uses = uses))
     }
 
     /** The parent's *Open now* during a rest (SPEC §8.2): the rests running end and their budgets fill again. */
     fun openNow(now: LocalDateTime, state: PlanState): PlanState {
         val s = resolve(now, state)
-        return s.copy(uses = s.uses.filterValues { !it.resting })
+        val span = spanAt(now, s) ?: return s.copy(uses = s.uses.filterValues { !it.resting })
+        return s.copy(uses = refilled(span, s.uses, s.uses.filterValues { it.resting }.keys))
     }
 
     /**
@@ -157,13 +183,30 @@ data class Policy(
         }
     }
 
-    /** The budget that counts [door] at [now], or null when the door runs free or nothing runs. */
-    fun budgetOf(door: Door, now: LocalDateTime, state: PlanState): BudgetNow? =
-        budgets(now, state).firstOrNull { door in it.budget.doors }
+    /**
+     * The budget that binds [door] at [now] of those that count it: one in a rest
+     * first, then one used up, else the one with the least left; null when the door
+     * runs free or nothing runs.
+     */
+    fun budgetOf(door: Door, now: LocalDateTime, state: PlanState): BudgetNow? = budgetOf(InUse(setOf(door)), now, state)
+
+    /** The budget that binds [use] at [now], as [budgetOf] for a door; a game's own budgets and its door's together. */
+    fun budgetOf(use: InUse, now: LocalDateTime, state: PlanState): BudgetNow? =
+        budgets(now, state).filter { it.budget.counts(use) }.minWithOrNull(
+            compareBy<BudgetNow>({ !it.restParent }, { it.restEnd == null }, { !it.depleted }, { it.left ?: Long.MAX_VALUE }),
+        )
 
     /** The seconds left at [now] of the budget that counts [door], or of the one nearest its end; null when none runs down. */
     fun budgetLeft(now: LocalDateTime, state: PlanState, door: Door? = null): Long? =
-        budgets(now, state).filter { door == null || door in it.budget.doors }.mapNotNull { it.left }.minOrNull()
+        budgetLeft(now, state, door?.let { InUse(setOf(it)) })
+
+    /** The seconds left at [now] of the budgets that count [use] (all of them when null), the nearest end; null when none runs down. */
+    fun budgetLeft(now: LocalDateTime, state: PlanState, use: InUse?): Long? =
+        budgets(now, state).filter { use == null || it.budget.counts(use) }.mapNotNull { it.left }.minOrNull()
+
+    /** The use of the game [pkg] on this form: its door and itself, and on the open device the whole screen as well. */
+    fun gameUse(pkg: String): InUse =
+        InUse(if (mode == Mode.OPEN) setOf(Door.GAMES, Door.DEVICE) else setOf(Door.GAMES), pkg)
 
     /**
      * The next moment after [now] at which [openAt] or [closedPackagesAt] can
@@ -204,12 +247,19 @@ data class Policy(
      * or null when not within a week; [now] itself when it is open. What the home
      * shows on a greyed door (SPEC §8.1).
      */
-    fun nextOpening(door: Door, now: LocalDateTime, state: PlanState = PlanState()): LocalDateTime? {
+    fun nextOpening(door: Door, now: LocalDateTime, state: PlanState = PlanState()): LocalDateTime? =
+        nextOpening(now, state) { t, s -> door in openAt(t, s) }
+
+    /** When the game [pkg] next opens after [now] by the clock alone, as [nextOpening] for a door. */
+    fun nextGameOpening(pkg: String, now: LocalDateTime, state: PlanState = PlanState()): LocalDateTime? =
+        nextOpening(now, state) { t, s -> gameOpenAt(pkg, t, s) }
+
+    private fun nextOpening(now: LocalDateTime, state: PlanState, open: (LocalDateTime, PlanState) -> Boolean): LocalDateTime? {
         var t = now
         var s = resolve(now, state)
         val limit = now.plusDays(8)
         while (t < limit) {
-            if (door in openAt(t, s)) return t
+            if (open(t, s)) return t
             t = nextChange(t, s, withBudget = false) ?: return null
             s = resolve(t, s)
         }
@@ -222,12 +272,25 @@ data class Policy(
 
     /**
      * The doors usable at [now]: on the closed device those the plan opens; on the
-     * open device, whose plan speaks of the whole screen, both of them but in a rest
-     * or with the budget used up, which cover everything (SPEC §4.1, §4.7).
+     * open device, whose plan speaks of the whole screen, the browser, the player and
+     * the games when there are any, but in the screen's rest or with its budget used
+     * up, which cover everything, less a door whose own budget is stopped (SPEC §4.1, §4.7).
      */
     fun doorsAt(now: LocalDateTime, state: PlanState = PlanState()): Set<Door> = when (mode) {
         Mode.CLOSED -> openAt(now, state)
-        Mode.OPEN -> if (resolve(now, state).resting || depletedAt(now, state)) emptySet() else setOf(Door.BROWSER, Door.PLAYER)
+        Mode.OPEN -> {
+            val s = resolve(now, state)
+            if (deviceRestingAt(now, s) || depletedAt(now, s)) emptySet()
+            else (setOf(Door.BROWSER, Door.PLAYER) + listOfNotNull(Door.GAMES.takeIf { games.isNotEmpty() })) - (spanAt(now, s)?.let { span -> stopped(span, s).flatMap { it.doors }.toSet() } ?: emptySet())
+        }
+    }
+
+    /** Whether a budget that counts the whole screen rests at [now]: the open device's rest, which pins Shinkan's rest page (SPEC §4.7). */
+    fun deviceRestingAt(now: LocalDateTime, state: PlanState = PlanState()): Boolean {
+        if (mode != Mode.OPEN) return false
+        val s = resolve(now, state)
+        val span = spanAt(now, s) ?: return false
+        return span.budgets.withIndex().any { (i, b) -> Door.DEVICE in b.doors && s.uses[i]?.resting == true }
     }
 
     /**
@@ -235,11 +298,15 @@ data class Policy(
      * its apps are greyed to the span's end, the screen not pinned (SPEC §4.7).
      */
     fun depletedAt(now: LocalDateTime, state: PlanState = PlanState()): Boolean =
-        mode == Mode.OPEN && budgetOf(Door.DEVICE, now, state)?.depleted == true
+        mode == Mode.OPEN && budgets(now, state).any { Door.DEVICE in it.budget.doors && it.depleted }
 
-    /** Whether Shinkan holds the screen in lock task at [now]: always on the closed device, on the open one in a rest (SPEC §4.1, §4.7). */
+    /**
+     * Whether Shinkan holds the screen in lock task at [now]: always on the closed
+     * device, on the open one in the screen's rest (SPEC §4.1, §4.7). A game's
+     * session pins it too, by its own call (§4.8).
+     */
     fun pinnedAt(now: LocalDateTime, state: PlanState = PlanState()): Boolean =
-        mode == Mode.CLOSED || resolve(now, state).resting
+        mode == Mode.CLOSED || deviceRestingAt(now, state)
 
     /** This policy with [capability] of [pkg] refused or not; a package left with nothing is dropped. */
     fun denying(pkg: String, capability: Capability, deny: Boolean): Policy {
@@ -282,8 +349,9 @@ data class Policy(
 
     /**
      * The use of [from]'s budgets as [to]'s, at [at] (SPEC §4.7, §8.2): each budget
-     * of [to] takes the use of the budgets of [from] that counted any of its doors,
-     * the most restrictive of them when there are several. Minutes used stay used:
+     * of [to] takes the use of the budgets of [from] that counted nothing outside it,
+     * or when there are none, of those that counted any of its doors or games, the
+     * most restrictive of them when there are several. Minutes used stay used:
      * short of the new budget, its doors are open with the rest of it; at or past
      * it, the budget is spent, and a rest under way runs on with the new rest's
      * length from its own start, or else the new rest starts at [at]. A door free
@@ -292,10 +360,10 @@ data class Policy(
     private fun carry(from: Span, uses: Map<Int, Use>, to: Span, at: LocalDateTime): Map<Int, Use> {
         val carried = buildMap {
             to.budgets.forEachIndexed { j, budget ->
-                val taken = from.budgets.mapIndexedNotNull { i, old ->
-                    val use = uses[i] ?: return@mapIndexedNotNull null
-                    if (old.doors.none { it in budget.doors }) null else carried(use, old, budget, at)
-                }
+                val used = from.budgets.withIndex().filter { (i, old) -> uses[i] != null && old.overlaps(budget) }
+                // An old budget wholly inside the new one measured nothing but its use; a wider one only bounds it.
+                val inside = used.filter { (_, old) -> old.within(budget) }
+                val taken = (inside.ifEmpty { used }).mapNotNull { (i, old) -> carried(uses.getValue(i), old, budget, at) }
                 taken.maxWithOrNull(compareBy<Use>({ it.restParent }, { it.restEnd ?: LocalDateTime.MIN }, { it.spent }))
                     ?.let { put(j, it) }
             }
@@ -330,23 +398,35 @@ data class Policy(
         return span.takeIf { now >= plan.spanTimes(day)[s.span].first }
     }
 
-    /** The doors of [span] stopped in [s]: their budget rests, or is used up with no rest to fill it. */
-    private fun stopped(span: Span, s: PlanState): Set<Door> =
+    /** The budgets of [span] stopped in [s]: resting, or used up with no rest to fill them. Their doors and games are shut. */
+    private fun stopped(span: Span, s: PlanState): List<Budget> =
         span.budgets.filterIndexed { i, budget -> s.uses[i]?.let { it.resting || it.spent >= budget.seconds } == true }
-            .flatMap { it.doors }.toSet()
 
-    /** The uses of [span]'s budgets carried to [now]: a rest over fills its budget again, a budget used up rests. */
-    private fun settle(span: Span, uses: Map<Int, Use>, now: LocalDateTime): Map<Int, Use> = buildMap {
-        uses.forEach { (i, use) ->
-            val budget = span.budgets.getOrNull(i) ?: return@forEach
-            val end = use.restEnd
-            when {
-                use.restParent -> put(i, use)
-                end != null -> if (now < end) put(i, use)
-                use.spent >= budget.seconds -> put(i, spent(budget, now))
-                else -> put(i, use)
+    /**
+     * The uses of [span]'s budgets carried to [now]: a rest over fills its budget
+     * again, and with it every budget inside that one ([refilled]); a budget used
+     * up rests.
+     */
+    private fun settle(span: Span, uses: Map<Int, Use>, now: LocalDateTime): Map<Int, Use> {
+        val kept = uses.filterKeys { span.budgets.getOrNull(it) != null }
+        val over = kept.filter { (_, use) -> !use.restParent && use.restEnd?.let { now >= it } == true }.keys
+        return buildMap {
+            refilled(span, kept, over).forEach { (i, use) ->
+                val budget = span.budgets[i]
+                put(i, if (!use.resting && use.spent >= budget.seconds) spent(budget, now) else use)
             }
         }
+    }
+
+    /**
+     * [uses] with the budgets at [full] whole again, and every budget of [span]
+     * inside one of them (SPEC §4.7): "45 minutes in all, 20 of them games" fills
+     * the 20 with the 45.
+     */
+    private fun refilled(span: Span, uses: Map<Int, Use>, full: Set<Int>): Map<Int, Use> {
+        if (full.isEmpty()) return uses
+        val cleared = full + span.budgets.indices.filter { j -> full.any { i -> i != j && span.budgets[j].within(span.budgets[i]) } }
+        return uses - cleared
     }
 
     /** A budget used up at [ranOut]: into its rest, or stopped until the span ends. */
@@ -382,8 +462,14 @@ data class ClosedApp(val pkg: String, val opens: LocalDateTime?)
 /** The two forms of the hold (SPEC §4.1). */
 enum class Mode { CLOSED, OPEN }
 
-/** Shinkan's two doors on the closed device, and the whole screen of the open one (SPEC §4.4). */
-enum class Door { BROWSER, PLAYER, DEVICE }
+/** Shinkan's three doors, and the whole screen of the open device (SPEC §4.4). */
+enum class Door { BROWSER, PLAYER, GAMES, DEVICE }
+
+/**
+ * What is in use at a moment (SPEC §4.7): the [doors], and the [game] of a session
+ * by its package (§4.8), counted by every budget that names any of them.
+ */
+data class InUse(val doors: Set<Door>, val game: String? = null)
 
 /** One day plan: the weekdays it holds for and its spans, in order (SPEC §4.7). */
 data class Plan(val days: Set<DayOfWeek>, val spans: List<Span>) {
@@ -423,18 +509,39 @@ data class Span(
         require(from != to) { "span of zero length" }
         val counted = budgets.flatMap { it.doors }
         require(counted.all { it in doors }) { "a budget on a door the span keeps closed" }
-        require(counted.size == counted.toSet().size) { "a door in two budgets" }
+        require(budgets.none { it.games.isNotEmpty() } || Door.GAMES in doors) { "a game's budget in a span without the Games door" }
     }
 }
 
-/** Minutes of use of the [doors] inside a span, shared between them, and what follows when they are spent. */
-data class Budget(val doors: Set<Door>, val minutes: Int, val rest: Rest? = null) {
+/**
+ * Minutes of use of the [doors] and the [games] inside a span, shared between them,
+ * and what follows when they are spent. A door or a game may be in several budgets
+ * of a span: each counts its use, and it is shut while any of them is stopped.
+ */
+data class Budget(val doors: Set<Door>, val minutes: Int, val rest: Rest? = null, val games: Set<String> = emptySet()) {
     init {
-        require(doors.isNotEmpty()) { "budget without a door" }
+        require(doors.isNotEmpty() || games.isNotEmpty()) { "budget without a door" }
         require(minutes > 0) { "budget of no minutes" }
     }
 
     val seconds: Long get() = minutes * 60L
+
+    /** Whether this budget counts [use]: one of its doors, or its game. */
+    fun counts(use: InUse): Boolean = use.doors.any { it in doors } || (use.game != null && use.game in games)
+
+    /**
+     * Whether everything this budget counts is counted by [outer] too: its doors among
+     * [outer]'s, its games among [outer]'s or behind its Games door, and anything at
+     * all inside the whole screen of the open device.
+     */
+    fun within(outer: Budget): Boolean {
+        if (Door.DEVICE in outer.doors) return true
+        return doors.all { it in outer.doors } && games.all { it in outer.games || Door.GAMES in outer.doors }
+    }
+
+    /** Whether this budget and [other] count anything in common. */
+    fun overlaps(other: Budget): Boolean =
+        within(other) || other.within(this) || doors.any { it in other.doors } || games.any { it in other.games }
 }
 
 /**

@@ -41,4 +41,8 @@ enum class TextProblem {
     UNKNOWN_DAY,
     DAY_REPEATED,
     DOOR_REPEATED,
+    GAME,
+    GAME_DOOR,
+    GAME_WITHOUT_MINUTES,
+    UNKNOWN_GAME,
 }

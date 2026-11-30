@@ -463,4 +463,114 @@ class PlanTest {
     @Test fun `a state stored by 1_0 keeps its day and span and loses the rest`() {
         assertEquals(PlanState(monday, 1), PolicyText.parseState("day=2026-11-02 stage=1 spent=1800 rest=2026-11-02T12:00"))
     }
+
+    // Games (SPEC §4.8): a budget inside another, a game's own budget, the open device's screen around them.
+
+    private val united = PolicyText.parse(
+        """
+        mode closed
+        plan mon
+          10:00-18:00 browser,player,games 45 rest 30 games 20 com.a.puzzle 10
+        game com.a.puzzle
+        game com.b.fish
+        """.trimIndent(),
+    )
+
+    private fun play(p: Policy, start: LocalDateTime, state: PlanState, use: InUse, minutes: Int): PlanState {
+        var s = state
+        for (m in 1..minutes) s = p.count(start.plusMinutes(m.toLong()), s, use, 60)
+        return s
+    }
+
+    @Test fun `twenty minutes of games inside forty-five in all close the games and leave the rest open`() {
+        val start = at(2, "10:00")
+        val s = play(united, start, united.resolve(start, PlanState()), united.gameUse("com.b.fish"), 20)
+        val now = at(2, "10:20")
+        assertEquals(both, united.openAt(now, s))
+        assertFalse(united.gameOpenAt("com.b.fish", now, s))
+        assertFalse(united.gameOpenAt("com.a.puzzle", now, s))
+        // The 45 counted the same 20 minutes once.
+        assertEquals(25 * 60L, united.budgetLeft(now, s, Door.BROWSER))
+        assertTrue(united.budgetOf(united.gameUse("com.b.fish"), now, s)!!.depleted)
+    }
+
+    @Test fun `the games fill again with the budget they are inside`() {
+        val start = at(2, "10:00")
+        var s = play(united, start, united.resolve(start, PlanState()), united.gameUse("com.b.fish"), 20)
+        s = use(united, at(2, "10:20"), s, Door.PLAYER, 25)
+        // 45 in all at 10:45: the rest of 30 shuts every door.
+        assertEquals(emptySet<Door>(), united.openAt(at(2, "10:45"), s))
+        assertEquals(at(2, "11:15"), s.uses[0]?.restEnd)
+        val after = united.resolve(at(2, "11:15"), s)
+        assertEquals(setOf(Door.BROWSER, Door.PLAYER, Door.GAMES), united.openAt(at(2, "11:15"), after))
+        assertTrue(united.gameOpenAt("com.b.fish", at(2, "11:15"), after))
+        assertEquals(10 * 60L, united.budgetLeft(at(2, "11:15"), after, united.gameUse("com.a.puzzle")))
+    }
+
+    @Test fun `a game's own budget shuts that game alone`() {
+        val start = at(2, "10:00")
+        val s = play(united, start, united.resolve(start, PlanState()), united.gameUse("com.a.puzzle"), 10)
+        val now = at(2, "10:10")
+        assertFalse(united.gameOpenAt("com.a.puzzle", now, s))
+        assertTrue(united.gameOpenAt("com.b.fish", now, s))
+        assertEquals(setOf(Door.BROWSER, Door.PLAYER, Door.GAMES), united.openAt(now, s))
+        assertEquals(now, united.nextGameOpening("com.b.fish", now, s))
+        assertNull(united.nextGameOpening("com.a.puzzle", now, s)?.takeIf { it.toLocalDate() == now.toLocalDate() })
+    }
+
+    @Test fun `a budget naming a door and its game counts their seconds once`() {
+        val p = PolicyText.parse("plan mon\n  10:00-12:00 games,com.a.puzzle 30\ngame com.a.puzzle")
+        val s = play(p, at(2, "10:00"), p.resolve(at(2, "10:00"), PlanState()), p.gameUse("com.a.puzzle"), 10)
+        assertEquals(20 * 60L, p.budgetLeft(at(2, "10:10"), s, Door.GAMES))
+    }
+
+    @Test fun `a game not in the list never opens, and with no plan a listed one always does`() {
+        val free = PolicyText.parse("game com.a.puzzle")
+        assertTrue(free.gameOpenAt("com.a.puzzle", at(2, "03:00")))
+        assertFalse(free.gameOpenAt("com.b.fish", at(2, "03:00")))
+        assertFalse(united.gameOpenAt("com.a.puzzle", at(2, "09:00")))
+        assertEquals(at(2, "10:00"), united.nextGameOpening("com.a.puzzle", at(2, "09:00")))
+    }
+
+    private val screen = PolicyText.parse(
+        """
+        mode open
+        plan mon
+          10:00-18:00 device 45 rest 30 games 20 rest 5
+        game com.a.puzzle
+        """.trimIndent(),
+    )
+
+    @Test fun `on the open device a game counts the whole screen too, and its own rest pins nothing`() {
+        val start = at(2, "10:00")
+        val s = play(screen, start, screen.resolve(start, PlanState()), screen.gameUse("com.a.puzzle"), 20)
+        val now = at(2, "10:20")
+        assertEquals(25 * 60L, screen.budgetLeft(now, s, Door.DEVICE))
+        assertFalse(screen.pinnedAt(now, s))
+        assertFalse(screen.gameOpenAt("com.a.puzzle", now, s))
+        assertEquals(setOf(Door.BROWSER, Door.PLAYER), screen.doorsAt(now, s))
+        assertTrue(screen.gameOpenAt("com.a.puzzle", at(2, "10:25"), screen.resolve(at(2, "10:25"), s)))
+    }
+
+    @Test fun `on the open device the screen's rest shuts the games and fills them at its end`() {
+        val start = at(2, "10:00")
+        var s = play(screen, start, screen.resolve(start, PlanState()), screen.gameUse("com.a.puzzle"), 15)
+        s = play(screen, at(2, "10:15"), s, InUse(setOf(Door.DEVICE)), 30)
+        val now = at(2, "10:45")
+        assertTrue(screen.pinnedAt(now, s))
+        assertFalse(screen.gameOpenAt("com.a.puzzle", now, s))
+        val after = screen.resolve(at(2, "11:15"), s)
+        assertEquals(20 * 60L, screen.budgetLeft(at(2, "11:15"), after, screen.gameUse("com.a.puzzle")))
+    }
+
+    @Test fun `an edit keeps a budget's use when an old one counted nothing outside it`() {
+        val start = at(2, "10:00")
+        val s = play(united, start, united.resolve(start, PlanState()), united.gameUse("com.b.fish"), 15)
+            .let { use(united, at(2, "10:15"), it, Door.PLAYER, 20) }
+        // 35 in all, 15 of them games; the games' 20 raised to 25 is measured by the games' 15, not the 35.
+        val edited = PolicyText.parse(PolicyText.render(united).replace("games 20", "games 25"))
+        val carried = edited.takeOver(united, at(2, "10:35"), s)
+        assertEquals(10 * 60L, edited.budgetLeft(at(2, "10:35"), carried, edited.gameUse("com.b.fish")))
+        assertEquals(10 * 60L, edited.budgetLeft(at(2, "10:35"), carried, Door.PLAYER))
+    }
 }

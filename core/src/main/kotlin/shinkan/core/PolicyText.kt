@@ -14,7 +14,8 @@ import java.time.format.DateTimeFormatter
  *     plan mon,tue,wed,thu,fri
  *       06:00-09:00 browser player
  *       10:00-19:00 browser player 60 rest 30
- *       19:00-21:00 browser,player 45
+ *       19:00-21:00 browser,player,games 45 rest 30 games 20 com.example.puzzle 10
+ *     game com.example.puzzle
  *     close com.example.game
  *     window com.example.game sat,sun 10:00-12:00
  *     permission com.example.game deny camera
@@ -24,7 +25,10 @@ import java.time.format.DateTimeFormatter
  *
  * A `plan` line takes the indented lines under it as its spans: `HH:MM-HH:MM` and
  * the doors open in it, a door free unless minutes follow it, then `rest` with
- * minutes or `parent`; doors joined by a comma share their minutes. A line with
+ * minutes or `parent`; doors joined by a comma share their minutes. A game, by
+ * its package, is counted as a door is, in a span that opens `games`; a door or
+ * a game may be in several budgets, and a budget inside another fills with it.
+ * `game` names a package behind the Games door. A line with
  * no hours, as 1.0 wrote a budget, is turned into a span as it is read
  * ([spans]) and never written. A `window` closes its package too. No
  * `restrict` line means the default set, `restrict none` an empty one. Blank
@@ -52,6 +56,12 @@ object PolicyText {
     private val dayNames = DayOfWeek.entries.associateBy { it.name.take(3).lowercase() }
     private val span = Regex("""^(\d\d:\d\d)-(\d\d:\d\d)$""")
 
+    /** An Android package name: two or more dotted parts, each a letter then letters, digits or underscores. */
+    private val packageName = Regex("""^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$""")
+
+    /** Whether [text] is a package name as a `game` line and a budget take it. */
+    fun isPackage(text: String): Boolean = packageName.matches(text)
+
     fun parse(text: String): Policy {
         var mode = Mode.CLOSED
         val plans = mutableListOf<Plan>()
@@ -62,6 +72,9 @@ object PolicyText {
         var restrictionsGiven = false
         var start: String? = null
         val denied = linkedMapOf<String, Set<Capability>>()
+        val games = linkedSetOf<String>()
+        // The games the spans name, with the line of their first mention, checked against `game` lines at the end.
+        val namedGames = linkedMapOf<String, Pair<Int, String>>()
         // The plan being read: its line, its days and its lines so far.
         var planLine = 0
         var planDays: Set<DayOfWeek>? = null
@@ -83,7 +96,9 @@ object PolicyText {
             val parts = line.split(Regex("\\s+"))
             if (raw.first().isWhitespace()) {
                 if (planDays == null) throw Malformed(n, line, TextProblem.STAGE_OUTSIDE_PLAN)
-                stages += stage(n, line, parts)
+                val stage = stage(n, line, parts)
+                if (stage is PlanLine.Hours) stage.span.budgets.flatMap { it.games }.forEach { namedGames.putIfAbsent(it, n to line) }
+                stages += stage
                 return@forEachIndexed
             }
             closePlan()
@@ -100,6 +115,10 @@ object PolicyText {
                     seenDays += days
                     planDays = days
                     planLine = n
+                }
+                "game" -> {
+                    if (parts.size != 2 || !isPackage(parts[1])) throw Malformed(n, line, TextProblem.GAME)
+                    games += parts[1]
                 }
                 "close" -> {
                     if (parts.size != 2) throw Malformed(n, line, TextProblem.CLOSE)
@@ -140,7 +159,10 @@ object PolicyText {
             }
         }
         closePlan()
-        return Policy(mode, plans, closed, windows, volumes, if (restrictionsGiven) restrictions else Restriction.DEFAULT, start, denied)
+        namedGames.entries.firstOrNull { it.key !in games }?.let { (pkg, at) -> throw Malformed(at.first, at.second, TextProblem.UNKNOWN_GAME, pkg) }
+        return Policy(
+            mode, plans, closed, windows, volumes, if (restrictionsGiven) restrictions else Restriction.DEFAULT, start, denied, games.toList(),
+        )
     }
 
     /** An indented line of a plan: a span, or a budget with no hours as 1.0 wrote it. */
@@ -206,16 +228,19 @@ object PolicyText {
         return Span(from, to, seen, kept)
     }
 
-    /** What follows a span's hours: doors, each group free or with its minutes and rest. */
+    /** What follows a span's hours: doors and games, each group free or with its minutes and rest; a game is never free. */
     private fun span(n: Int, line: String, from: LocalTime, to: LocalTime, parts: List<String>): Span {
         val free = linkedSetOf<Door>()
         val budgets = mutableListOf<Budget>()
         var i = 0
         while (i < parts.size) {
-            val group = parts[i++].split(",").map { door(it) ?: throw Malformed(n, line, TextProblem.UNKNOWN_DOOR, it) }.toSet()
+            val names = parts[i++].split(",")
+            val games = names.filter(::isPackage).toSet()
+            val group = names.filterNot(::isPackage).map { door(it) ?: throw Malformed(n, line, TextProblem.UNKNOWN_DOOR, it) }.toSet()
             val next = parts.getOrNull(i)
             val minutes = next?.toIntOrNull()
             if (minutes == null) {
+                if (games.isNotEmpty()) throw Malformed(n, line, TextProblem.GAME_WITHOUT_MINUTES, games.first())
                 if (group.size > 1 || next == "rest") throw Malformed(n, line, TextProblem.BUDGET_MINUTES)
                 free += group
                 continue
@@ -227,13 +252,16 @@ object PolicyText {
                 restOf = rest(n, line, parts.getOrNull(i + 1))
                 i += 2
             }
-            budgets += Budget(group, minutes, restOf)
+            budgets += Budget(group, minutes, restOf, games)
         }
         val counted = budgets.flatMap { it.doors }
-        counted.firstOrNull { it in free || counted.count { c -> c == it } > 1 }?.let {
-            throw Malformed(n, line, TextProblem.DOOR_REPEATED, it.name.lowercase())
+        // A door is free or counted, never both; it may be counted by several budgets.
+        counted.firstOrNull { it in free }?.let { throw Malformed(n, line, TextProblem.DOOR_REPEATED, it.name.lowercase()) }
+        val doors = free + counted
+        budgets.firstOrNull { it.games.isNotEmpty() }?.takeIf { Door.GAMES !in doors }?.let {
+            throw Malformed(n, line, TextProblem.GAME_DOOR, it.games.first())
         }
-        return Span(from, to, free + counted, budgets)
+        return Span(from, to, doors, budgets)
     }
 
     private fun rest(n: Int, line: String, text: String?): Rest =
@@ -285,6 +313,7 @@ object PolicyText {
             appendLine("plan ${days(plan.days)}")
             plan.spans.forEach { appendLine("  ${render(it)}") }
         }
+        policy.games.forEach { appendLine("game $it") }
         policy.closed.forEach { pkg ->
             appendLine("close $pkg")
             policy.windows.filter { it.pkg == pkg }.forEach { w ->
@@ -346,7 +375,7 @@ object PolicyText {
     }
 
     private fun render(budget: Budget): String = buildString {
-        append("${doors(budget.doors, ",")} ${budget.minutes}")
+        append("${(listOf(doors(budget.doors, ",")) + budget.games).filter { it.isNotEmpty() }.joinToString(",")} ${budget.minutes}")
         when (val r = budget.rest) {
             null -> Unit
             is Rest.Minutes -> append(" rest ${r.minutes}")

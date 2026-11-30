@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import shinkan.app.admin.DeviceHold
 import shinkan.app.admin.PolicyStore
 import shinkan.core.Door
+import shinkan.core.InUse
 import shinkan.core.Mode
 import shinkan.core.PlanState
 import java.time.LocalDateTime
@@ -23,7 +24,9 @@ import java.time.LocalDateTime
 /**
  * The counter of the day plan (SPEC §4.7). Use is time the screen is on and a
  * door in front, over the lock screen or not (the closed home shows over it); on
- * the open device, time the screen is on and unlocked, as [Door.DEVICE]. The door pages report when they are
+ * the open device, time the screen is on and unlocked, as [Door.DEVICE]; during a
+ * game's session ([GameSession]) the game and the Games door as well, or on the
+ * closed device in place of a door (SPEC §4.8). The door pages report when they are
  * shown and hidden, [Screen] (registered by the filter's foreground service,
  * which always runs) reports the screen, and the count is the elapsed real
  * time between, in whole seconds, added to [PlanState] through
@@ -52,7 +55,7 @@ object PlanClock {
     private var since: Long? = null
 
     /** What the seconds since [since] are use of. Kept, so a flush as the screen goes off still adds them. */
-    private var counting: Door? = null
+    private var counting: InUse? = null
     private var context: Context? = null
     private val handler = Handler(Looper.getMainLooper())
     private val tick = Runnable { context?.let { flush(it); resume(it) } }
@@ -127,7 +130,9 @@ object PlanClock {
         }
         if (after != store.planState) store.planState = after
         current.value = after
-        val changed = policy.openAt(now, before) != policy.openAt(now, after) || before.resting != after.resting
+        val game = GameSession.game
+        val changed = policy.openAt(now, before) != policy.openAt(now, after) || before.resting != after.resting ||
+            (game != null && policy.gameOpenAt(game, now, before) != policy.gameOpenAt(game, now, after))
         if (changed) {
             pausing.tryEmit(Unit)
             DeviceHold(app).apply(now)
@@ -137,14 +142,22 @@ object PlanClock {
     /** Counts from now as things stand: for the hold just applied, with no screen or door event to start it. */
     fun watch(context: Context) = resume(context)
 
-    /** What is in use now: on the open device the unlocked screen, on the closed one the door in front. */
-    private fun inUse(app: Context, store: PolicyStore): Door? {
+    /**
+     * What is in use now: on the open device the unlocked screen, with the game of a
+     * session; on the closed one the game of a session, or else the door in front.
+     */
+    private fun inUse(app: Context, store: PolicyStore): InUse? {
         if (!app.getSystemService(PowerManager::class.java).isInteractive) return null
         val policy = store.policy
-        if (policy.mode == Mode.CLOSED) return door // over the lock screen too (SPEC §4.1): the screen on is enough
+        val game = GameSession.game
+        if (policy.mode == Mode.CLOSED) {
+            // Over the lock screen too (SPEC §4.1): the screen on is enough.
+            return game?.let(policy::gameUse) ?: door?.let { InUse(setOf(it)) }
+        }
         // The rest page does not count (SPEC §4.7), nor would its last seconds go to the stage after it.
-        if (policy.resolve(LocalDateTime.now(), current.value).resting) return null
-        return Door.DEVICE.takeUnless { app.getSystemService(KeyguardManager::class.java).isKeyguardLocked }
+        if (policy.deviceRestingAt(LocalDateTime.now(), current.value)) return null
+        if (app.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return null
+        return game?.let(policy::gameUse) ?: InUse(setOf(Door.DEVICE))
     }
 
     /** Starts or stops counting as the door, the screen and the lock now stand, and sets the next tick. */

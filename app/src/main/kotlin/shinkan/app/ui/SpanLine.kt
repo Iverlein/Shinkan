@@ -49,6 +49,7 @@ fun SpanLine(span: Span, modifier: Modifier = Modifier, budgets: Boolean = true)
 fun BudgetLine(budget: Budget, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         DoorMarks(budget.doors)
+        GameMarks(budget.games)
         Spacer(Modifier.width(4.dp))
         Mark(R.drawable.mark_budget, stringResource(R.string.stage_minutes))
         Text(stringResource(R.string.minutes_short, budget.minutes), style = MaterialTheme.typography.titleMedium)
@@ -68,10 +69,20 @@ fun BudgetLine(budget: Budget, modifier: Modifier = Modifier) {
     }
 }
 
-/** The marks of [doors], in the doors' order. */
+/** The marks of [doors], in the doors' order; the Games door, which has no drawn mark, by its name. */
 @Composable
 fun DoorMarks(doors: Set<Door>) {
-    Door.entries.filter { it in doors }.forEach { Mark(doorMark(it), stringResource(doorLabel(it)), 26) }
+    Door.entries.filter { it in doors }.forEach { door ->
+        val mark = doorMark(door)
+        if (mark != null) Mark(mark, stringResource(doorLabel(door)), 26)
+        else Text(stringResource(doorLabel(door)), style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** The games of a budget by their own icons (SPEC §4.8), each named for the screen reader. */
+@Composable
+fun GameMarks(games: Set<String>) {
+    games.forEach { GameIcon(it, 26.dp) }
 }
 
 @Composable

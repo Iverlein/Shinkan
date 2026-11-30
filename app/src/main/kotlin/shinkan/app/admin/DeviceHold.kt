@@ -15,6 +15,7 @@ import shinkan.app.MainActivity
 import shinkan.app.filter.BlocklistStore
 import shinkan.app.filter.FilterService
 import shinkan.app.plan.DeviceVolume
+import shinkan.app.plan.GameSession
 import shinkan.app.plan.PlanClock
 import shinkan.core.Capability
 import shinkan.core.Mode
@@ -48,9 +49,10 @@ class DeviceHold(private val context: Context) {
         val policy = store.policy
         val state = policy.resolve(now, store.planState)
         if (state != store.planState) store.planState = state
+        val game = sessionGame(policy, now, state)
         applyRestrictions(policy)
-        applyHome(policy)
-        applyPackages(policy, now)
+        applyHome(policy, game)
+        applyPackages(policy, now, state, game)
         applyPermissions(policy)
         applyFilter()
         scheduleNext(policy, state, now)
@@ -58,10 +60,16 @@ class DeviceHold(private val context: Context) {
         PlanClock.watch(context)
         DeviceVolume.clamp(context)
         // A rest takes the screen, and takes it back on every application: the screen coming on, a boot (SPEC §4.7).
-        if (policy.mode == Mode.OPEN && policy.pinnedAt(now, state)) {
+        // So does the end of a game's session the plan shut: the game left lock task above, and Shinkan comes back (SPEC §4.8).
+        val shut = GameSession.game != null && game == null
+        if ((policy.mode == Mode.OPEN && policy.pinnedAt(now, state)) || shut) {
             context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
+
+    /** The game of the session under way, while the plan lets it be played; null otherwise (SPEC §4.8). */
+    private fun sessionGame(policy: Policy, now: LocalDateTime, state: PlanState): String? =
+        GameSession.game?.takeIf { policy.gameOpenAt(it, now, state) }
 
     /**
      * Locks the device to Shinkan's own VPN (SPEC §5.1): always on, lockdown, so
@@ -97,9 +105,12 @@ class DeviceHold(private val context: Context) {
      * the system's lock task features (no home, no recents, no notifications)
      * until block A1 tunes them. [shinkan.app.MainActivity] starts lock task.
      * On the open device the device's launcher is the home, and Shinkan pins
-     * itself for a rest alone (§4.7).
+     * itself for a rest alone (§4.7). On both, the [game] of a session is the one
+     * other package lock task may hold (§4.8): taken out, its task is ended by
+     * the system.
      */
-    private fun applyHome(policy: Policy) {
+    private fun applyHome(policy: Policy, game: String?) {
+        val pinnable = listOfNotNull(context.packageName, game).toTypedArray()
         val home = IntentFilter(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_HOME)
             addCategory(Intent.CATEGORY_DEFAULT)
@@ -108,7 +119,7 @@ class DeviceHold(private val context: Context) {
             Mode.CLOSED -> {
                 otherHomes().forEach { dpm.clearPackagePersistentPreferredActivities(admin, it) }
                 dpm.addPersistentPreferredActivity(admin, home, ComponentName(context, MainActivity::class.java))
-                dpm.setLockTaskPackages(admin, arrayOf(context.packageName))
+                dpm.setLockTaskPackages(admin, pinnable)
                 // The keyguard stays, behind the home (which shows over it), so a parent can unlock with the
                 // device PIN from a door after a boot (SPEC §4.1); nothing else of the system in lock task.
                 dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD)
@@ -121,7 +132,7 @@ class DeviceHold(private val context: Context) {
                 // Permitted on this form all the time, which pins nothing by itself: a locked task that
                 // loses the permission is terminated by the system, which would throw a parent off the
                 // door at *Open now* (found 2026-11-04). MainActivity leaves lock task itself.
-                dpm.setLockTaskPackages(admin, arrayOf(context.packageName))
+                dpm.setLockTaskPackages(admin, pinnable)
                 // The keyguard stays: the rest page is under it, and the lock screen keeps its emergency call.
                 dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD)
             }
@@ -133,21 +144,21 @@ class DeviceHold(private val context: Context) {
      * every launchable package but Shinkan, on the open device the closed ones
      * outside their windows and the official app of a blocked platform (§7.1),
      * and every app but the launchers while the budget is used up with no rest
-     * (§4.7), which greys them there and says why when one is tapped; the rest are
-     * resumed.
+     * (§4.7), which greys them there and says why when one is tapped; on both, the
+     * games but the [game] of a session (§4.8). The rest are resumed.
      */
-    private fun applyPackages(policy: Policy, now: LocalDateTime) {
+    private fun applyPackages(policy: Policy, now: LocalDateTime, state: PlanState = store.planState, game: String? = null) {
         // On the closed device the other homes are held too: when Shinkan's process dies, the
         // system resumes the launcher's old task, not the persistent home (found 2026-11-02).
         // They are in this list on both forms, for the open one to resume what the closed one held.
         val homes = otherHomes()
         val launchable = (launchablePackages() + homes).distinct()
-        val depleted = policy.depletedAt(now, store.planState)
+        val depleted = policy.depletedAt(now, state)
         val held = when (policy.mode) {
             Mode.CLOSED -> launchable.toSet()
             Mode.OPEN -> policy.closedPackagesAt(now) + launchable.filter(BlocklistStore(context).blocklist::holdsPackage) +
-                (if (depleted) launchable - homes.toSet() else emptyList())
-        }
+                (if (depleted) launchable - homes.toSet() else emptyList()) + policy.games
+        } - setOfNotNull(game)
         dpm.setShortSupportMessage(admin, if (depleted) context.getString(R.string.support_depleted) else null)
         val suspend = launchable.filter { it in held }.toTypedArray()
         val resume = launchable.filter { it !in held }.toTypedArray()
@@ -188,7 +199,10 @@ class DeviceHold(private val context: Context) {
 
     /** Brings the suspensions to a block list just changed (SPEC §6.3). */
     fun applyBlocklist(now: LocalDateTime = LocalDateTime.now()) {
-        if (isOwner) applyPackages(store.policy, now)
+        if (!isOwner) return
+        val policy = store.policy
+        val state = policy.resolve(now, store.planState)
+        applyPackages(policy, now, state, sessionGame(policy, now, state))
     }
 
     /** The packages with a launcher entry, Shinkan excluded. */

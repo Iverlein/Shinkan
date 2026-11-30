@@ -65,7 +65,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /** Where the app stands: the child's home, a door, the PIN before the parent door, that door, the PIN before release. */
-private enum class Page { HOME, BROWSER, PLAYER, DOOR_PIN, DOOR, RELEASE_PIN }
+private enum class Page { HOME, BROWSER, PLAYER, GAMES, DOOR_PIN, DOOR, RELEASE_PIN }
 
 /**
  * The pages (SPEC §8): setup until Shinkan is device owner; the PIN set at the
@@ -99,13 +99,14 @@ fun ShinkanApp(
         val door = when (page) {
             Page.BROWSER -> Door.BROWSER
             Page.PLAYER -> Door.PLAYER
+            Page.GAMES -> Door.GAMES
             else -> return@LaunchedEffect
         }
         if (door !in store.policy.doorsAt(LocalDateTime.now(), counted)) page = Page.HOME
     }
     // The open device's rest (SPEC §4.7): pinned while it runs; at its end the task steps back,
     // and whatever was in front comes back, unless a parent is on the door.
-    val resting = store.policy.mode == Mode.OPEN && counted.resting
+    val resting = store.policy.deviceRestingAt(LocalDateTime.now(), counted)
     var rested by remember { mutableStateOf(false) }
     LaunchedEffect(resting) {
         onRest()
@@ -182,10 +183,21 @@ fun ShinkanApp(
                 )
                 page == Page.BROWSER -> DoorPage(Door.BROWSER, onClose = { page = Page.HOME })
                 page == Page.PLAYER -> DoorPage(Door.PLAYER, onClose = { page = Page.HOME })
+                page == Page.GAMES && !resting -> GamesPage(
+                    store, counted,
+                    onPlay = { pkg -> (context as? android.app.Activity)?.let { shinkan.app.plan.GameSession.start(it, pkg) } },
+                    onClose = { page = Page.HOME },
+                )
                 resting -> RestPage(store.policy, counted, onParent = { page = Page.DOOR_PIN })
                 else -> HomePage(
                     store, counted,
-                    onDoor = { page = if (it == Door.BROWSER) Page.BROWSER else Page.PLAYER },
+                    onDoor = {
+                        page = when (it) {
+                            Door.BROWSER -> Page.BROWSER
+                            Door.GAMES -> Page.GAMES
+                            else -> Page.PLAYER
+                        }
+                    },
                     onParent = { page = Page.DOOR_PIN },
                 )
             }

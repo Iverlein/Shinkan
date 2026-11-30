@@ -56,7 +56,13 @@ fun DayChips(selected: Set<DayOfWeek>, taken: Set<DayOfWeek> = emptySet(), onTog
 
 /** A row with a check box and its label, the whole row tappable. */
 @Composable
-fun CheckRow(label: String, checked: Boolean, icon: Int? = null, onChange: (Boolean) -> Unit) {
+fun CheckRow(
+    label: String,
+    checked: Boolean,
+    icon: Int? = null,
+    leading: (@Composable () -> Unit)? = null,
+    onChange: (Boolean) -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -66,6 +72,7 @@ fun CheckRow(label: String, checked: Boolean, icon: Int? = null, onChange: (Bool
     ) {
         Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(end = 8.dp))
         if (icon != null) Icon(painterResource(icon), contentDescription = null, Modifier.size(28.dp).padding(end = 8.dp))
+        leading?.invoke()
         Text(label)
     }
 }

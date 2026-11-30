@@ -35,6 +35,8 @@
     <!-- The doors (SPEC §8.1) -->
     <string name="door_browser">Browser</string>
     <string name="door_player" translatable="false">YouTube</string>
+    <string name="door_games">Games</string>
+    <string name="games_none_here">None of the games is on this device.</string>
     <string name="door_device">This device</string>
     <string name="player_search">Search</string>
     <string name="player_quality">Video quality</string>
@@ -138,6 +140,7 @@
     <string name="section_form">Form</string>
     <string name="section_plans">Day plans</string>
     <string name="section_apps">Closed apps</string>
+    <string name="section_games">Games</string>
     <string name="section_volumes">Volume</string>
     <string name="section_browser">Browser start page</string>
     <string name="section_restrictions">Restrictions</string>
@@ -156,6 +159,11 @@
         <item quantity="one">%1$d app closed</item>
         <item quantity="other">%1$d apps closed</item>
     </plurals>
+    <plurals name="summary_games">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+    <string name="summary_games_none">None: the Games door is not shown</string>
     <string name="summary_volumes_none">No ceiling</string>
     <string name="summary_volume">%1$s %2$d %%</string>
     <string name="summary_restrictions_default">The default set</string>
@@ -185,13 +193,15 @@
     <string name="stage_to">To (HH:MM)</string>
     <string name="stage_doors">Open in it</string>
     <string name="stage_budget_doors">Counted on</string>
+    <string name="stage_budget_games">Counted on these games</string>
+    <string name="games_intro">The apps ticked here open from the Games door, one at a time, and from nowhere else: outside a game\'s session the app is suspended. While a game is played Shinkan pins it to the screen, so no other app can be opened from it, and Back returns to Shinkan. A budget of the day plan can count the Games door, one game, or both inside a larger budget.</string>
     <string name="stage_minutes">Minutes of use</string>
     <string name="stage_rest_none">No rest after it</string>
     <string name="stage_rest_minutes">A rest of minutes</string>
     <string name="stage_rest_parent">A rest until a parent opens</string>
     <string name="stage_rest_length">Minutes of rest</string>
     <string name="stage_closed">Doors closed</string>
-    <string name="stage_budget_in_span">After a rest the minutes start again, until the span ends. With no rest the doors stay closed until the span ends. Doors ticked together share the minutes.</string>
+    <string name="stage_budget_in_span">After a rest the minutes start again, until the span ends. With no rest the doors stay closed until the span ends. Doors ticked together share the minutes. A door or a game may be in several budgets of a span: it closes when any of them is used up, and a budget whose doors and games all lie inside another starts again with it.</string>
     <string name="minutes_short">%1$d min</string>
     <string name="stage_bad_time">A time is HH:MM, from 00:00 to 23:59.</string>
     <string name="stage_same_time">The span starts and ends at the same time.</string>
@@ -313,7 +323,11 @@
     <string name="problem_mode">mode is closed or open</string>
     <string name="problem_plan_days">plan takes the days</string>
     <string name="problem_day_repeated">%1$s is in an earlier plan</string>
-    <string name="problem_door_repeated">%1$s is named twice in this span</string>
+    <string name="problem_door_repeated">%1$s is both free and counted in this span</string>
+    <string name="problem_game">game takes one package</string>
+    <string name="problem_game_door">%1$s is counted in a span that does not open games</string>
+    <string name="problem_game_without_minutes">%1$s needs minutes after it</string>
+    <string name="problem_unknown_game">%1$s has no game line</string>
     <string name="problem_close">close takes one package</string>
     <string name="problem_window">window takes package, days and hours</string>
     <string name="problem_permission_shape">permission takes a package, deny and what</string>

@@ -34,6 +34,9 @@ import shinkan.app.ui.BudgetLine
 import shinkan.app.ui.SpanLine
 import shinkan.app.ui.doorLabel
 import shinkan.app.ui.doorMark
+import shinkan.app.ui.GameIcon
+import shinkan.app.ui.gameLabel
+import androidx.compose.ui.platform.LocalContext
 import shinkan.core.Budget
 import shinkan.core.Door
 import shinkan.core.Mode
@@ -59,7 +62,9 @@ private data class EditBudget(val plan: Int, val span: Int, val budget: Int?, va
  */
 @Composable
 fun PlansPage(policy: Policy, onChange: (Policy) -> Unit) {
-    val doors = if (policy.mode == Mode.CLOSED) listOf(Door.BROWSER, Door.PLAYER) else listOf(Door.DEVICE)
+    // The Games door is offered once there are games behind it (SPEC §4.8).
+    val doors = (if (policy.mode == Mode.CLOSED) listOf(Door.BROWSER, Door.PLAYER) else listOf(Door.DEVICE)) +
+        listOfNotNull(Door.GAMES.takeIf { policy.games.isNotEmpty() })
     var span by remember { mutableStateOf<EditSpan?>(null) }
     var budget by remember { mutableStateOf<EditBudget?>(null) }
     fun withPlan(i: Int, plan: Plan) = onChange(policy.copy(plans = policy.plans.toMutableList().also { it[i] = plan }))
@@ -106,10 +111,11 @@ fun PlansPage(policy: Policy, onChange: (Policy) -> Unit) {
                             }
                         }
                     }
-                    val uncounted = Door.entries.filter { it in s.doors && s.budgets.none { b -> it in b.doors } }
-                    if (uncounted.isNotEmpty()) {
+                    // A door may be in several budgets (SPEC §4.7): a new one starts on a door no budget counts yet, or the last.
+                    if (s.doors.isNotEmpty()) {
+                        val uncounted = Door.entries.filter { it in s.doors && s.budgets.none { b -> it in b.doors } }
                         TextButton(modifier = Modifier.padding(start = 16.dp), onClick = {
-                            budget = EditBudget(pi, si, null, Budget(setOf(uncounted.last()), 30))
+                            budget = EditBudget(pi, si, null, Budget(setOf(uncounted.lastOrNull() ?: s.doors.last()), 30))
                         }) { Text(stringResource(R.string.plans_add_budget)) }
                     }
                 }
@@ -138,9 +144,9 @@ fun PlansPage(policy: Policy, onChange: (Policy) -> Unit) {
     }
     budget?.let { e ->
         val owner = policy.plans[e.plan].spans[e.span]
-        // A budget is offered the span's doors no other budget of it counts.
-        val others = owner.budgets.filterIndexed { j, _ -> j != e.budget }.flatMap { it.doors }
-        BudgetDialog(e.initial, Door.entries.filter { it in owner.doors && it !in others }, onDismiss = { budget = null }) { changed ->
+        // A budget is offered every door of the span, and the games when the span opens their door.
+        val games = if (Door.GAMES in owner.doors) policy.games else emptyList()
+        BudgetDialog(e.initial, Door.entries.filter { it in owner.doors }, games, onDismiss = { budget = null }) { changed ->
             val at = e.budget
             withSpan(e.plan, e.span, owner.copy(budgets = if (at == null) owner.budgets + changed else owner.budgets.toMutableList().also { it[at] = changed }))
             budget = null
@@ -172,8 +178,11 @@ private fun SpanDialog(initial: Span, doors: List<Door>, onDismiss: () -> Unit, 
         f == null || t == null -> null to badTime
         f == t -> null to sameTime
         else -> {
+            // A door taken out leaves its budgets, and the Games door takes its games with it.
             val kept = initial.budgets.mapNotNull { b ->
-                (b.doors intersect chosen).takeIf { it.isNotEmpty() }?.let { b.copy(doors = it) }
+                val games = if (Door.GAMES in chosen) b.games else emptySet()
+                val doors = b.doors intersect chosen
+                if (doors.isEmpty() && games.isEmpty()) null else b.copy(doors = doors, games = games)
             }
             Span(f, t, chosen, kept) to null
         }
@@ -205,8 +214,10 @@ private fun SpanDialog(initial: Span, doors: List<Door>, onDismiss: () -> Unit, 
  * there. Done stays off until the budget is whole, and says why.
  */
 @Composable
-private fun BudgetDialog(initial: Budget, doors: List<Door>, onDismiss: () -> Unit, onDone: (Budget) -> Unit) {
+private fun BudgetDialog(initial: Budget, doors: List<Door>, games: List<String>, onDismiss: () -> Unit, onDone: (Budget) -> Unit) {
     var chosen by remember { mutableStateOf(initial.doors) }
+    var chosenGames by remember { mutableStateOf(initial.games) }
+    val pm = LocalContext.current.packageManager
     var minutes by remember { mutableStateOf(initial.minutes.toString()) }
     var rest by remember { mutableStateOf(initial.rest) }
     var restMinutes by remember { mutableStateOf(((initial.rest as? Rest.Minutes)?.minutes ?: 30).toString()) }
@@ -219,9 +230,9 @@ private fun BudgetDialog(initial: Budget, doors: List<Door>, onDismiss: () -> Un
         else -> rest
     }
     val (budget, why) = when {
-        chosen.isEmpty() -> null to noDoor
+        chosen.isEmpty() && chosenGames.isEmpty() -> null to noDoor
         m == null || (rest is Rest.Minutes && r == null) -> null to badMinutes
-        else -> Budget(chosen, m, r) to null
+        else -> Budget(chosen, m, r, chosenGames) to null
     }
 
     AlertDialog(
@@ -232,6 +243,14 @@ private fun BudgetDialog(initial: Budget, doors: List<Door>, onDismiss: () -> Un
                 Text(stringResource(R.string.stage_budget_doors), style = MaterialTheme.typography.titleSmall)
                 doors.forEach { door ->
                     CheckRow(stringResource(doorLabel(door)), door in chosen, doorMark(door)) { on -> chosen = if (on) chosen + door else chosen - door }
+                }
+                if (games.isNotEmpty()) {
+                    Text(stringResource(R.string.stage_budget_games), style = MaterialTheme.typography.titleSmall)
+                    games.forEach { pkg ->
+                        CheckRow(gameLabel(pm, pkg), pkg in chosenGames, leading = { GameIcon(pkg, 28.dp, modifier = Modifier.padding(end = 8.dp)) }) { on ->
+                            chosenGames = if (on) chosenGames + pkg else chosenGames - pkg
+                        }
+                    }
                 }
                 NumberField(stringResource(R.string.stage_minutes), minutes, Modifier.fillMaxWidth()) { minutes = it }
                 RadioRow(stringResource(R.string.stage_rest_none), rest == null) { rest = null }

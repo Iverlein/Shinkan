@@ -56,6 +56,7 @@ import shinkan.app.ui.parent.problem
 import shinkan.app.ui.parent.segmentsSummary
 import shinkan.app.ui.parent.blocklistSummary
 import shinkan.app.ui.parent.FormPage
+import shinkan.app.ui.parent.GamesListPage
 import shinkan.app.ui.parent.PlansPage
 import shinkan.app.ui.parent.RestrictionsPage
 import shinkan.app.ui.parent.StartPage
@@ -76,6 +77,7 @@ private enum class Section(val title: Int) {
     FORM(R.string.section_form),
     PLANS(R.string.section_plans),
     APPS(R.string.section_apps),
+    GAMES(R.string.section_games),
     VOLUMES(R.string.section_volumes),
     BROWSER(R.string.section_browser),
     RESTRICTIONS(R.string.section_restrictions),
@@ -175,6 +177,7 @@ fun ParentPage(
                 Section.FORM -> FormPage(draft, edit)
                 Section.PLANS -> PlansPage(draft, edit)
                 Section.APPS -> AppsPage(draft, hold, edit)
+                Section.GAMES -> GamesListPage(draft, hold, edit)
                 Section.VOLUMES -> VolumesPage(draft, edit)
                 Section.BROWSER -> StartPage(draft, edit)
                 Section.RESTRICTIONS -> RestrictionsPage(draft, edit)
@@ -269,6 +272,11 @@ private fun summary(section: Section, policy: Policy, theme: ThemePin): String =
         pluralStringResource(R.plurals.summary_plans, policy.plans.size, policy.plans.size)
     }
     Section.APPS -> pluralStringResource(R.plurals.summary_apps, policy.closed.size, policy.closed.size)
+    Section.GAMES -> if (policy.games.isEmpty()) {
+        stringResource(R.string.summary_games_none)
+    } else {
+        pluralStringResource(R.plurals.summary_games, policy.games.size, policy.games.size)
+    }
     Section.VOLUMES -> if (policy.volumes.isEmpty()) {
         stringResource(R.string.summary_volumes_none)
     } else {
@@ -316,6 +324,7 @@ private fun PlanNow(policy: Policy, counted: PlanState, onOpenNow: () -> Unit, o
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DoorMarks(b.budget.doors)
+            GameMarks(b.budget.games)
             Text(words)
         }
     }

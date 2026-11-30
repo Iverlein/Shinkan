@@ -38,6 +38,8 @@
     <!-- The doors (SPEC §8.1) -->
     <string name="door_browser">Браузер</string>
     <string name="door_device">Устройство</string>
+    <string name="door_games">Игры</string>
+    <string name="games_none_here">Ни\u00A0одной из\u00A0игр на\u00A0этом устройстве нет.</string>
     <string name="player_search">Поиск</string>
     <string name="player_quality">Качество видео</string>
     <string name="player_home">Главная</string>
@@ -136,6 +138,7 @@
     <string name="section_form">Режим</string>
     <string name="section_plans">Распорядок дня</string>
     <string name="section_apps">Закрытые приложения</string>
+    <string name="section_games">Игры</string>
     <string name="section_volumes">Громкость</string>
     <string name="section_browser">Стартовая страница браузера</string>
     <string name="section_restrictions">Ограничения</string>
@@ -158,6 +161,13 @@
         <item quantity="many">%1$d\u00A0приложений закрыто</item>
         <item quantity="other">%1$d\u00A0приложения закрыто</item>
     </plurals>
+    <plurals name="summary_games">
+        <item quantity="one">%1$d игра</item>
+        <item quantity="few">%1$d игры</item>
+        <item quantity="many">%1$d игр</item>
+        <item quantity="other">%1$d игры</item>
+    </plurals>
+    <string name="summary_games_none">Нет: дверь «Игры» не\u00A0показана</string>
     <string name="summary_volumes_none">Без ограничения</string>
     <string name="summary_volume">%1$s %2$d\u00A0%%</string>
     <string name="summary_restrictions_default">Набор по умолчанию</string>
@@ -187,13 +197,15 @@
     <string name="stage_to">До\u00A0(ЧЧ:ММ)</string>
     <string name="stage_doors">Открытые двери</string>
     <string name="stage_budget_doors">Считать для дверей</string>
+    <string name="stage_budget_games">Считать для игр</string>
+    <string name="games_intro">Отмеченные здесь приложения открываются только из\u00A0двери «Игры», по\u00A0одному: вне игры приложение приостановлено. Пока идёт игра, Shinkan закрепляет её на\u00A0экране, так что из\u00A0неё не\u00A0открыть другое приложение, а\u00A0кнопка «Назад» возвращает в\u00A0Shinkan. Лимит распорядка может считать дверь «Игры», одну игру или\u00A0их обе внутри большего лимита.</string>
     <string name="stage_minutes">Минут использования</string>
     <string name="stage_rest_none">Без отдыха после</string>
     <string name="stage_rest_minutes">Отдых на заданное время</string>
     <string name="stage_rest_parent">Отдых, пока не откроет родитель</string>
     <string name="stage_rest_length">Минут отдыха</string>
     <string name="stage_closed">Двери закрыты</string>
-    <string name="stage_budget_in_span">После отдыха минуты начинаются заново, пока не\u00A0кончится промежуток. Без отдыха двери закрыты до\u00A0конца промежутка. Отмеченные вместе двери делят минуты между собой.</string>
+    <string name="stage_budget_in_span">После отдыха минуты начинаются заново, пока не\u00A0кончится промежуток. Без отдыха двери закрыты до\u00A0конца промежутка. Отмеченные вместе двери делят минуты между собой. Дверь или игра может входить в\u00A0несколько лимитов промежутка: она закрывается, когда исчерпан любой из\u00A0них, а\u00A0лимит, все двери и\u00A0игры которого входят в\u00A0другой, начинается заново вместе с\u00A0ним.</string>
     <string name="minutes_short">%1$d\u00A0мин</string>
     <string name="stage_bad_time">Укажите время в\u00A0формате ЧЧ:ММ, от\u00A000:00 до\u00A023:59.</string>
     <string name="stage_same_time">Промежуток начинается и\u00A0заканчивается в\u00A0одно и\u00A0то же время.</string>
@@ -315,7 +327,11 @@
     <string name="problem_mode">после mode нужно closed или open</string>
     <string name="problem_plan_days">после plan нужны дни</string>
     <string name="problem_day_repeated">%1$s уже есть в\u00A0одном из\u00A0распорядков выше</string>
-    <string name="problem_door_repeated">%1$s указана в\u00A0этом промежутке дважды</string>
+    <string name="problem_door_repeated">%1$s в\u00A0этом промежутке и\u00A0без лимита, и\u00A0с\u00A0лимитом</string>
+    <string name="problem_game">после game нужен один пакет</string>
+    <string name="problem_game_door">%1$s считается в\u00A0промежутке, где не\u00A0открыта дверь games</string>
+    <string name="problem_game_without_minutes">после %1$s нужны минуты</string>
+    <string name="problem_unknown_game">для %1$s нет строки game</string>
     <string name="problem_close">после close нужно одно имя пакета</string>
     <string name="problem_window">после window нужны пакет, дни и\u00A0часы</string>
     <string name="problem_permission_shape">после permission нужны пакет, deny и\u00A0разрешение</string>
@@ -347,30 +363,30 @@
     <string name="problem_pass">после pass нужен один домен</string>
     <string name="text_invalid">Из\u00A0этого текста нельзя составить правила.</string>
     <!-- The hold taken on the device itself, through Wireless debugging (SPEC §3.3). -->
-    <string name="setup_computer">С компьютером</string>
+    <string name="setup_computer">С\u00A0компьютером</string>
     <string name="selfhold_title">На этом устройстве, без компьютера</string>
-    <string name="selfhold_body">Shinkan может сам стать владельцем устройства через отладку по Wi-Fi, если на устройстве нет ни одного аккаунта и оно подключено к Wi-Fi. Потом он выключает отладку по Wi-Fi, а защита не даёт включить её снова.</string>
+    <string name="selfhold_body">Shinkan может сам стать владельцем устройства через отладку по\u00A0Wi-Fi, если на\u00A0устройстве нет ни одного аккаунта и\u00A0оно подключено к\u00A0Wi-Fi. Потом он выключает отладку по\u00A0Wi-Fi, а\u00A0защита не даёт включить её снова.</string>
     <string name="selfhold_step_developer">1. Включите режим разработчика: в\u00A0настройках откройте раздел «О\u00A0телефоне» (или «О\u00A0планшете») и\u00A0семь раз нажмите «Номер сборки».</string>
     <string name="selfhold_open_about">Открыть «О\u00A0телефоне»</string>
-    <string name="selfhold_step_wireless">2. В разделе «Для разработчиков» включите «Отладку по Wi-Fi», откройте её и нажмите «Подключить устройство с помощью кода». Появится код из\u00A0шести цифр.</string>
+    <string name="selfhold_step_wireless">2. В\u00A0разделе «Для разработчиков» включите «Отладку по\u00A0Wi-Fi», откройте её и\u00A0нажмите «Подключить устройство с\u00A0помощью кода». Появится код из\u00A0шести цифр.</string>
     <string name="selfhold_open_developer">Открыть «Для разработчиков»</string>
-    <string name="selfhold_step_code">3. Оставьте код на экране и введите его в уведомлении Shinkan: потяните уведомления вниз и ответьте на него.</string>
+    <string name="selfhold_step_code">3. Оставьте код на\u00A0экране и\u00A0введите его в\u00A0уведомлении Shinkan: потяните уведомления вниз и\u00A0ответьте на\u00A0него.</string>
     <string name="selfhold_notify">Показать уведомление</string>
     <string name="selfhold_step_here">Shinkan открыт рядом с\u00A0настройками: код можно ввести и\u00A0здесь.</string>
     <string name="selfhold_notifications_off">Уведомления Shinkan выключены, а\u00A0код вводится в\u00A0уведомлении. Включите их в\u00A0настройках и\u00A0снова нажмите «Показать уведомление».</string>
     <string name="selfhold_notification_settings">Настройки уведомлений</string>
     <string name="selfhold_code_label">Код подключения</string>
     <string name="selfhold_take">Включить защиту</string>
-    <string name="selfhold_working">Подключение и включение защиты…</string>
+    <string name="selfhold_working">Подключение и\u00A0включение защиты…</string>
     <string name="selfhold_done">Shinkan управляет этим устройством</string>
-    <string name="selfhold_done_body">Откройте Shinkan и задайте PIN-код.</string>
+    <string name="selfhold_done_body">Откройте Shinkan и\u00A0задайте PIN-код.</string>
     <string name="selfhold_channel">Включение защиты</string>
     <string name="selfhold_notice">Введите код подключения</string>
-    <string name="selfhold_notice_body">Шесть цифр, которые настройки показывают под «Подключить устройство с помощью кода».</string>
+    <string name="selfhold_notice_body">Шесть цифр, которые настройки показывают под «Подключить устройство с\u00A0помощью кода».</string>
     <string name="selfhold_reply">Подключить</string>
-    <string name="selfhold_no_pairing">Подключение не найдено. Нажмите «Подключить устройство с помощью кода» в отладке по Wi-Fi и оставьте код на экране.</string>
-    <string name="selfhold_wrong_code">Код не подошёл. Настройки каждый раз показывают новый: введите тот, что на экране.</string>
-    <string name="selfhold_no_debugging">Подключено, но отладка по Wi-Fi не найдена. Проверьте, что она включена, и подключитесь снова.</string>
-    <string name="selfhold_refused">Android не сделал Shinkan владельцем устройства. Чаще всего на устройстве есть аккаунт: удалите все аккаунты в настройках и попробуйте снова. Ответ Android:</string>
+    <string name="selfhold_no_pairing">Подключение не найдено. Нажмите «Подключить устройство с\u00A0помощью кода» в\u00A0отладке по\u00A0Wi-Fi и\u00A0оставьте код на\u00A0экране.</string>
+    <string name="selfhold_wrong_code">Код не подошёл. Настройки каждый раз показывают новый: введите тот, что на\u00A0экране.</string>
+    <string name="selfhold_no_debugging">Подключено, но отладка по\u00A0Wi-Fi не найдена. Проверьте, что она включена, и\u00A0подключитесь снова.</string>
+    <string name="selfhold_refused">Android не сделал Shinkan владельцем устройства. Чаще всего на\u00A0устройстве есть аккаунт: удалите все аккаунты в\u00A0настройках и\u00A0попробуйте снова. Ответ Android:</string>
     <string name="selfhold_broken">Не удалось включить защиту:</string>
 </resources>

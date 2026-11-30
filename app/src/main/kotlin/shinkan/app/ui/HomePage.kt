@@ -70,6 +70,7 @@ fun HomePage(store: PolicyStore, counted: PlanState, onDoor: (Door) -> Unit, onP
     val state = policy.resolve(now, counted)
     val open = policy.doorsAt(now, state)
     val held = policy.mode == Mode.CLOSED
+    val context = LocalContext.current
 
     // Look again at the next edge of the plan, and at least once a minute.
     LaunchedEffect(now) {
@@ -86,7 +87,9 @@ fun HomePage(store: PolicyStore, counted: PlanState, onDoor: (Door) -> Unit, onP
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Column(Modifier.fillMaxSize()) {
         val doors: @Composable (Modifier) -> Unit = { m ->
-            for (door in listOf(Door.BROWSER, Door.PLAYER)) {
+            // The Games door stands when the parent named games and one of them is on the device (SPEC §4.8).
+            val games = policy.games.filter { installed(context.packageManager, it) }
+            for (door in listOfNotNull(Door.BROWSER, Door.PLAYER, Door.GAMES.takeIf { games.isNotEmpty() })) {
                 val isOpen = door in open
                 val budget = policy.budgetOf(door, now, state)
                 val left = budget?.left?.takeIf { isOpen }
@@ -95,14 +98,14 @@ fun HomePage(store: PolicyStore, counted: PlanState, onDoor: (Door) -> Unit, onP
                 val depleted = budget?.depleted == true || policy.depletedAt(now, state)
                 val note = when {
                     depleted -> stringResource(R.string.home_depleted) + "\n" +
-                        opensNote(policy.nextOpening(if (held) door else Door.DEVICE, now, state), now)
+                        opensNote(policy.nextOpening(if (held || !policy.depletedAt(now, state)) door else Door.DEVICE, now, state), now)
                     rest != null -> rest.minutes?.let { stringResource(R.string.home_resting, it) }
                         ?: stringResource(R.string.home_resting_parent)
                     left != null -> stringResource(R.string.home_left, (left + 59) / 60)
                     isOpen -> null
                     else -> opensNote(policy.nextOpening(door, now, state), now)
                 }
-                DoorButton(door, isOpen, note, rest, m) { onDoor(door) }
+                DoorButton(door, isOpen, note, rest, m, if (door == Door.GAMES) games else emptyList()) { onDoor(door) }
             }
         }
         if (landscape) {
@@ -140,7 +143,15 @@ private fun ClosedApps(policy: Policy, now: LocalDateTime) {
 }
 
 @Composable
-private fun DoorButton(door: Door, open: Boolean, note: String?, rest: RestMark?, modifier: Modifier, onClick: () -> Unit) {
+private fun DoorButton(
+    door: Door,
+    open: Boolean,
+    note: String?,
+    rest: RestMark?,
+    modifier: Modifier,
+    games: List<String>,
+    onClick: () -> Unit,
+) {
     Button(
         onClick = onClick,
         enabled = open,
@@ -156,8 +167,13 @@ private fun DoorButton(door: Door, open: Boolean, note: String?, rest: RestMark?
             if (rest != null) {
                 // The rest's ensō, small and in the gate's colour, in its current state (SPEC §8.1).
                 Enso(rest.passed, MaterialTheme.colorScheme.primary, Modifier.size(96.dp).padding(bottom = 12.dp))
+            } else if (door == Door.GAMES) {
+                // The Games door wears its games' own icons, up to three, greyed with the door.
+                Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    games.take(3).forEach { GameIcon(it, if (games.size == 1) 96.dp else 64.dp, open) }
+                }
             } else {
-                Icon(painterResource(doorMark(door)), contentDescription = null, Modifier.size(96.dp).padding(bottom = 12.dp))
+                doorMark(door)?.let { Icon(painterResource(it), contentDescription = null, Modifier.size(96.dp).padding(bottom = 12.dp)) }
             }
             Text(stringResource(doorLabel(door)), style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
             if (note != null) {
@@ -168,10 +184,10 @@ private fun DoorButton(door: Door, open: Boolean, note: String?, rest: RestMark?
 }
 
 /** A running rest as a door shows it: how much of the ring is drawn, and the minutes left (null: a parent's rest). */
-private class RestMark(val passed: Float, val minutes: Long?)
+internal class RestMark(val passed: Float, val minutes: Long?)
 
 /** The rest of [budget] at [now], or null when it does not rest. */
-private fun restMark(budget: BudgetNow, now: LocalDateTime): RestMark? {
+internal fun restMark(budget: BudgetNow, now: LocalDateTime): RestMark? {
     if (budget.restParent) return RestMark(1f, null)
     val end = budget.restEnd ?: return null
     val total = ((budget.budget.rest as? Rest.Minutes)?.minutes ?: 1) * 60L
@@ -179,10 +195,15 @@ private fun restMark(budget: BudgetNow, now: LocalDateTime): RestMark? {
     return RestMark((1f - left.toFloat() / total).coerceIn(0f, 1f), (left + 59) / 60)
 }
 
-/** The drawn mark of a door: a globe for the browser, a screen with the play sign for the player, a phone for the open device. */
-fun doorMark(door: Door): Int = when (door) {
+/**
+ * The drawn mark of a door: a globe for the browser, a screen with the play sign for
+ * the player, a phone for the open device; null for the Games door, which wears its
+ * games' icons ([GameIcon]) or its name.
+ */
+fun doorMark(door: Door): Int? = when (door) {
     Door.BROWSER -> R.drawable.door_browser
     Door.PLAYER -> R.drawable.door_player
+    Door.GAMES -> null
     Door.DEVICE -> R.drawable.door_device
 }
 
@@ -190,12 +211,13 @@ fun doorMark(door: Door): Int = when (door) {
 fun doorLabel(door: Door): Int = when (door) {
     Door.BROWSER -> R.string.door_browser
     Door.PLAYER -> R.string.door_player
+    Door.GAMES -> R.string.door_games
     Door.DEVICE -> R.string.door_device
 }
 
 /** "Opens at 16:00" today, "Opens Tue 06:00" on another day, "Closed" when not within a week. */
 @Composable
-private fun opensNote(at: LocalDateTime?, now: LocalDateTime): String {
+internal fun opensNote(at: LocalDateTime?, now: LocalDateTime): String {
     if (at == null) return stringResource(R.string.home_closed)
     val time = at.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
     if (at.toLocalDate() == now.toLocalDate()) return stringResource(R.string.home_opens_at, time)

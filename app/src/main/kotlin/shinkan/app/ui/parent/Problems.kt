@@ -42,6 +42,10 @@ fun Resources.problem(problem: TextProblem, detail: String): String = getString(
         TextProblem.UNKNOWN_DAY -> R.string.problem_unknown_day
         TextProblem.DAY_REPEATED -> R.string.problem_day_repeated
         TextProblem.DOOR_REPEATED -> R.string.problem_door_repeated
+        TextProblem.GAME -> R.string.problem_game
+        TextProblem.GAME_DOOR -> R.string.problem_game_door
+        TextProblem.GAME_WITHOUT_MINUTES -> R.string.problem_game_without_minutes
+        TextProblem.UNKNOWN_GAME -> R.string.problem_unknown_game
     },
     detail,
 )

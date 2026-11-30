@@ -21,6 +21,7 @@ import shinkan.app.admin.PolicyStore
 import shinkan.app.ui.ShinkanApp
 import shinkan.app.ui.ShinkanTheme
 import shinkan.app.ui.ThemePin
+import shinkan.app.plan.GameSession
 import shinkan.app.plan.PlanClock
 import shinkan.core.Mode
 import shinkan.core.Volume
@@ -76,10 +77,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Back from a game, or its task ended by the plan: the session is over (SPEC §4.8).
+        GameSession.end(this)
         holdLockTask()
     }
 
-    /** Enters lock task on the held closed device once the PIN is set and on the open one for a rest, and leaves it otherwise. */
+    /** Enters lock task on the held closed device once the PIN is set, on the open one for a rest or a game, and leaves it otherwise. */
     private fun holdLockTask() {
         val held = hold.isOwner && store.pinHash != null
         val closed = store.policy.mode == Mode.CLOSED
@@ -92,7 +95,7 @@ class MainActivity : ComponentActivity() {
         // down is no network at all. Starting a running filter only reads its list again.
         shinkan.app.filter.FilterService.start(this)
         val dpm = getSystemService(DevicePolicyManager::class.java)
-        val pinned = store.policy.pinnedAt(LocalDateTime.now(), store.planState)
+        val pinned = store.policy.pinnedAt(LocalDateTime.now(), store.planState) || GameSession.game != null
         if (pinned && !inLockTask() && dpm.isLockTaskPermitted(packageName)) startLockTask()
         if (!pinned && inLockTask()) stopLockTask()
     }

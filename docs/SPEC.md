@@ -3,7 +3,8 @@
 Status: draft of 2026-11-01, revised the same day for the filter (§5), the
 block list (§6), the player (§7), the icon (§8.5), the two forms of the
 hold (§4.1), the built-in list (§6.5), segments and the browser (§7.5,
-§7.6), the look (§8.6), the volume ceiling (§4.6) and screen time (§4.7).
+§7.6), the look (§8.6), the volume ceiling (§4.6) and screen time (§4.7);
+on 2026-11-30 for games and budgets inside budgets (§4.8, §4.7).
 
 ## 1. What it is
 
@@ -16,8 +17,9 @@ on the device.
 
 The hold has two forms (§4.1). On the **closed device**, the first, Shinkan
 is the child's whole home: two doors, a browser and a YouTube player, both
-Shinkan's own and both filtered, each at the hours the parent set; every
-other app is suspended. On the **open device**, the second, the child keeps
+Shinkan's own and both filtered, each at the hours the parent set, and a
+third door to the games the parent names, each played alone and pinned;
+every other app is suspended. On the **open device**, the second, the child keeps
 the launcher and the parent closes the apps named, at the hours named.
 
 Any link shared to Shinkan from any app is blocked device-wide, with every
@@ -149,7 +151,7 @@ reset protection. §9.4 lists what a determined child can still do.
 **The closed device** (ROADMAP blocks 3a to 3e, the first form). Shinkan
 registers as a launcher (`CATEGORY_HOME`) and makes itself the default home
 as device owner (`addPersistentPreferredActivity` with the HOME filter);
-lock task mode (`setLockTaskPackages`, Shinkan alone; `setLockTaskFeatures`
+lock task mode (`setLockTaskPackages`, Shinkan alone, and the game of a session, §4.8; `setLockTaskFeatures`
 with the keyguard alone, `LOCK_TASK_FEATURE_KEYGUARD`, until A1;
 `startLockTask` from its own activity) keeps the child
 in it: no other launcher, no status-bar settings, no recents. The home is
@@ -163,7 +165,8 @@ lock screen (`KeyguardManager.requestDismissKeyguard`) for the device PIN.
 Lock task keeps the keyguard (its feature) for this alone: without it
 there would be no lock screen to bring up. The child's
 page (§8.1) has two doors and nothing else: the browser (§7.6) and the
-player (§7), each usable within its windows; every other launchable package
+player (§7), each usable within its windows, and the Games door (§4.8) when
+the parent names games; every other launchable package
 is suspended, and so is every other home (the device's own launcher), so
 that a crash of Shinkan's process falls back to Shinkan and not to the
 launcher's old task. Shinkan's home is direct-boot aware: before the first
@@ -262,8 +265,12 @@ weekdays named and the indented lines are its spans, in order (§4.7): a span
 is `HH:MM-HH:MM` and the doors open in it, a door free unless minutes follow
 it, then `rest` with minutes or `parent`, and doors joined by a comma
 (`browser,player 45`) share their minutes; `browser` and
-`player` name Shinkan's two doors and `device` the whole screen of the open
-device; `close` names a package of the open device and `window` gives it one
+`player` name Shinkan's two doors, `games` the Games door and `device` the whole
+screen of the open device; a game is named in a budget by its package
+(`com.example.puzzle 10`), never free, in a span that opens `games`, and a door
+or a game may be in several budgets of a span (§4.7); `game` names a package
+behind the Games door (§4.8), one line each, in the order the child sees them,
+and a budget may name only these; `close` names a package of the open device and `window` gives it one
 span on given weekdays, which may cross midnight and then belongs to the day
 it opens; `permission` refuses a package the camera, the microphone or the
 location (§4.5), one line each; `volume` sets a ceiling (§4.6); `start` gives the browser door's start
@@ -272,7 +279,7 @@ the enum's name. When no `restrict` line is written the default set applies;
 `restrict none` lifts them all. A `window` line closes its package as a
 `close` line does. A weekday is in one plan at most. A malformed line is
 refused with its number (`PolicyText.Malformed`), and the text is written
-back in this order: `mode`, the plans, each `close` with its windows,
+back in this order: `mode`, the plans, each `game`, each `close` with its windows,
 `permission`, `volume`, `start`, `restrict`.
 
 1.0 also wrote a budget with no hours as a line of its own (`player 30 rest
@@ -335,7 +342,13 @@ weekdays. A span is a clock period with the doors open in it, and each span
 has its own settings: a door runs free to the span's end unless a **budget**
 inside the span counts it, a number of minutes of use, after which an optional
 **rest** follows. A budget counts the doors named in it; doors joined by a
-comma share its minutes, and a door is in one budget of a span at most. So
+comma share its minutes. A door, or a game (§4.8), may be counted by several
+budgets of a span: each takes the same seconds once, and it is shut while any of
+them rests or is used up. A budget whose doors and games all lie inside another's
+(a door among its doors, a game behind its `games`, anything inside `device`)
+fills again whenever that one does, at the end of its rest or at *Open now*: so
+"45 minutes in all, 20 of them games" is `browser,player,games 45 rest 30 games
+20`, and after the rest both are whole. So
 "from six to nine YouTube is free, from ten to seven it is an hour of YouTube
 followed by half an hour of rest" is two spans:
 
@@ -383,7 +396,8 @@ rest page itself does not count. When a budget is spent, playback stops
 (the player pauses, the browser's page is paused) and, if a rest follows,
 the rest is shown: on the closed device the home keeps its doors and the
 doors of the spent budget, and only they, carry a small ensō in its current state with the
-minutes left (§8.1); on the open device the rest page (§8.7) takes the
+minutes left (§8.1); on the open device the rest of a budget that counts
+`device` brings the rest page (§8.7), which takes the
 screen, Shinkan brings it to the front and pins it with lock
 task (`startLockTask`, allowed to a device owner's own activity without a
 prompt), so the child cannot leave it for another app. On the open device
@@ -418,6 +432,43 @@ A later span takes over at its start from the one still running. A day with no p
 all sets no time and leaves every door open, as a freshly held device is.
 Blocks 3c and 3e for the closed device, 7b for the open, 13 for spans with
 their budgets.
+
+### 4.8 Games
+
+Apps of the device may be the child's **games** (`game` lines, §4.4), in the
+order the parent ticked them (§8.2). They stand behind a third door, *Games*,
+on the home of both forms once one of them is on the device (§8.1). A game is
+**suspended** (`setPackagesSuspended`) at every application of the hold, on
+the open device as on the closed one, but during its **session**: the child
+taps it on the Games page, and Shinkan resumes it, makes it the one package
+beside Shinkan that lock task may hold (`setLockTaskPackages`), enters lock
+task on the open device as well (`startLockTask` from its own activity), and
+opens the game's launch activity in a task of its own. Lock task has no home,
+no recents and no status bar (§4.1), so the game opens no other app: a store
+link, a browser, a social page, an update prompt or a purchase sheet is
+refused by the system as a lock task violation (found on the emulator,
+2026-11-30, with an app's *Install update* and a repacker's *Join now*). The
+child leaves the game by Back into Shinkan, which ends the session: the game
+is suspended again and out of lock task, and on the open device lock task
+ends.
+
+A session's time with the screen on, unlocked on the open device, is use of
+the Games door and of the game by its package (`Policy.gameUse`), and on the
+open device of `device` too, all counted once by each budget that names any
+of them (§4.7). A budget may count the Games door, all games together, or one
+game, or both inside a larger one: "45 minutes in all, of which 20 of games,
+of which 10 of this one" is `browser,player,games 45 rest 30 games 20
+com.example.puzzle 10`. A game is playable (`Policy.gameOpenAt`) while its
+door is and no budget naming the game is stopped. When a budget stops the
+game of a session, the hold takes it out of lock task, the system ends its
+task, the game is suspended, and Shinkan takes the screen with its home. A
+session lives in Shinkan's process: if that dies, the next application of the
+hold suspends the game and ends its task the same way. A rest of a budget
+that does not count `device` pins nothing on the open device.
+
+What a game shows is its own; its traffic is the filter's (§5): ad networks are
+blocked by host through the built-in list (§6.5), and a host the list lacks is
+blocked by the parent as a site (§6.1). Block 16.
 
 ## 5. The filter
 
@@ -800,10 +851,15 @@ and the door says so. A door whose budget is used up with no rest is greyed
 and says *Budget used up* and when it next opens. Each door carries its drawn mark
 above its name, a globe for the browser and a screen with the play sign
 for the player (`res/drawable/door_*.xml`), in the button's own colour, so
-a greyed door greys its mark. Back does nothing on the home; a
-door returns to it on Back or *Close*.
+a greyed door greys its mark. A third door, *Games*, stands when the parent
+named games and one of them is on the device (§4.8): it carries up to three of
+its games' own launcher icons in place of a drawn mark, greyed with the door,
+and says what is left of the budget that binds it. Behind it the games by icon
+and name, each with what is left of its own budgets, or greyed with what stops
+it and when it opens (`Policy.nextGameOpening`); a tap plays it. Back does
+nothing on the home; a door returns to it on Back or *Close*.
 On the open device Shinkan is opened like any app, and Back leaves it: the
-same two doors, usable but in a rest or with the budget used up
+same doors, usable but in a rest or with the budget used up
 (`Policy.doorsAt`), and under them the
 closed apps by name, each with when it opens next (`Policy.closedApps`). A
 small *Parent* link leads to §8.2.
@@ -834,10 +890,13 @@ leaving what is used of the others.
 The policy is edited in sections, each a page: the form (two choices); the
 day plans (a card per plan with its weekdays as chips, a weekday of another
 plan greyed, and its spans, each moved up or down, edited in a dialog or
-removed, with its budgets under it, added, edited and removed there, a door
-offered to one budget of the span at most and taken out of its budget when the
-span no longer opens it; times typed as `HH:MM`); the closed apps (every launchable package
-by name, a check to close it, its windows added and removed); the volume
+removed, with its budgets under it, added, edited and removed there, every
+door of the span offered to every budget, the games too when the span opens
+`games`, and a door taken out of its budgets when the span no longer opens it;
+times typed as `HH:MM`); the closed apps (every launchable package
+by name, a check to close it, its windows added and removed); the games (every
+launchable package by its icon and name, a check to make it a game; one taken
+off leaves every budget that named it); the volume
 ceilings (a switch and a slider in steps of five per door); the
 restrictions (*All restrictions* first, a switch on while any of them is in
 force with how many are, which lifts every one, `restrict none`, and sets every
@@ -1000,6 +1059,15 @@ uninstalled. Release asks for the PIN once more.
   the keys never pass the ceiling, and what else changes the volume (a
   headset's buttons) is pulled back by the same clamp.
 - **Segments** are community data: one nobody marked is played.
+- **A game is counted by its session**, from the tap to the return into
+  Shinkan, screen on; what the game shows is not seen. Back is the only way
+  out of it: a game that keeps Back for itself holds the child until a budget
+  ends the session. Its purchases and updates go through the store, which a
+  session refuses; the parent updates it with the game taken off the list
+  (§8.2), and on the closed device not at all while installs are blocked.
+- **Ads inside a game** are blocked by host alone (§4.8): an ad a game ships
+  inside itself, or serves from its own host, is shown, and a reward the game
+  gives for watching one is not to be had.
 - **A budget counts screen-on time**, not attention: a page left open
   counts, and on the open device a span cannot tell one app from another
   (`device` only, the same limit as the ceiling). A budget used up there greys

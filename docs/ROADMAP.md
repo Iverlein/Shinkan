@@ -76,6 +76,7 @@ order. Numbers are identifiers and do not change when the order does.
 | 13 | A plan of spans, with budgets inside them | done 2026-11-04 |
 | 14 | The battery on the parent door | done 2026-11-07 |
 | 15 | The hold taken on the device itself, through Wireless debugging | done 2026-11-07 on the emulator; a real device unrun |
+| 16 | Games: the third door, each game played alone and pinned, budgets inside budgets | done 2026-11-30 on the emulator |
 | A1 | Lock task features tuned on real devices: notifications, power dialog, keyguard [§4.1] | |
 | A2 | The icon drawn: the crest by default; the gate, the drawn gate and the seal 関 chosen on the parent door [§8.5] | done 2026-11-01 |
 | A3 | Translations: Russian, written here by `docs/russian.md` | done 2026-11-04: the whole interface, the parser's errors, the listing and the README, checked by `tools/check_strings.py` and on the emulator. No Weblate (owner, 2026-11-04) |
@@ -1172,6 +1173,55 @@ and dragging the divider away took it off at once.
 **Not proved.** A real device, and an OEM's Settings (Samsung's pairing
 dialog, its own ports). A pairing typed into the page in split screen beside
 Settings itself.
+
+### 16. Games [§4.8, §4.4, §4.7, §8.1, §8.2, §9.4]
+
+**Builds.** The owner, 2026-11-30: a third button, *Games*, with the games
+behind it and more to be added later; a separate budget for games, which can
+also be united with the other doors' ("45 minutes before the rest, of which 20
+of games"), and separate budgets per game; the apps' requests to update
+blocked; a game for a child with its ads blocked.
+
+**As built.** `core`: `Door.GAMES`; `Policy.games` from `game` lines;
+`Budget.games` by package; a door or a game in several budgets of a span, the
+same seconds counted once by each (`InUse`, `Policy.count`), shut while any of
+them is stopped; a budget `within` another fills with it (`refilled`, at a
+rest's end and at *Open now*); `takeOver` measures a budget by the old budgets
+inside it first; `gameOpenAt`, `gameUse`, `nextGameOpening`, and
+`deviceRestingAt`, so that on the open device only a budget counting `device`
+pins the rest page. `app`: `plan/GameSession` (resume, `setLockTaskPackages`
+with the game, `startLockTask` on the open device, the launch intent in a task
+of its own; `MainActivity.onResume` ends it); `PlanClock` counts the session;
+`DeviceHold` suspends every game but the session's while the plan allows it,
+and brings Shinkan back when it stops; `GamesPage`, the third door on the home
+wearing its games' own icons; the editor's *Games* section, every door offered
+to every budget, the games offered when the span opens `games`.
+
+No door mark was drawn: the Games door wears its games' launcher icons, and
+names itself in the editor (machine rule 15).
+
+**Checked** on `shinkan-test`, 2026-11-30, with a repacked LogicLike
+(`com.logicappkids` 2.104.0, React Native) as the game. Closed device,
+`browser,player,games 5 rest 2 games 2`: the home showed the third door with
+LogicLike's icon and *2 min left*, the game `suspended=true` until tapped on the
+Games page, then `suspended=false`, lock task `LOCKED`, no status or navigation
+bar; the app's *Install updates* (`market://`, then `https://play.google.com`)
+and the repacker's *Join now* (`https://telegram.me/…`) were both refused,
+*Attempted Lock Task Mode violation*, result 101. At two minutes the game's task
+ended, Shinkan took the screen, the game was suspended again, Games greyed
+*Budget used up* and the browser and the player read *3 min left* (`b0=120
+b1=120`, the same seconds counted once by each). Three minutes of YouTube spent
+the 5: all three doors rested with the ensō, and at the rest's end the 5 and
+the games' 2 were whole again. Open device, `device 10 rest 2 games 2
+com.logicappkids 1`: the launcher's LogicLike gave the system's *disabled by
+admin* dialog; a session from the Games door was `LOCKED`; at the game's own
+minute it ended, lock task `NONE`, LogicLike greyed on the Games page while the
+door stayed open. Back from the game's root screen ended a session (`NONE`,
+suspended); its update screen and the repacker's banner keep Back for
+themselves until closed by their ✕. The editor: the *Games* section with the
+apps' own icons; a budget of LogicLike alone, 10 minutes, added in the dialog
+and applied, stored as `00:00-23:59 device 30 games 20 com.logicappkids 10`.
+The Games page in Russian at phone width.
 
 ## Open
 

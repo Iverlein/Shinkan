@@ -34,6 +34,11 @@ Shinkan is made the **device owner** once, on a freshly set-up device, by one
   rest, in rounds, while the browser stays open; in a rest playback stops and
   the child sees a ring closing until it ends, or until a parent opens the
   device;
+- **games** the parent names stand behind a third door, *Games*, on both
+  forms: each is suspended until the child starts it there, then plays pinned
+  to the screen, so it opens no store, browser or other app, and Back returns
+  to Shinkan. A budget can count all games, one game, or both inside a larger
+  one: 45 minutes in all, of which 20 of games, of which 10 of one game;
 - the parent opens the settings with a PIN that exists only on the device,
   sees the battery there, and can release the device at any time.
 

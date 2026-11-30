@@ -105,7 +105,7 @@ fun HomePage(store: PolicyStore, counted: PlanState, onDoor: (Door) -> Unit, onP
                     isOpen -> null
                     else -> opensNote(policy.nextOpening(door, now, state), now)
                 }
-                DoorButton(door, isOpen, note, rest, m, if (door == Door.GAMES) games else emptyList()) { onDoor(door) }
+                DoorButton(door, isOpen, note, rest, m) { onDoor(door) }
             }
         }
         if (landscape) {
@@ -143,15 +143,7 @@ private fun ClosedApps(policy: Policy, now: LocalDateTime) {
 }
 
 @Composable
-private fun DoorButton(
-    door: Door,
-    open: Boolean,
-    note: String?,
-    rest: RestMark?,
-    modifier: Modifier,
-    games: List<String>,
-    onClick: () -> Unit,
-) {
+private fun DoorButton(door: Door, open: Boolean, note: String?, rest: RestMark?, modifier: Modifier, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         enabled = open,
@@ -167,13 +159,8 @@ private fun DoorButton(
             if (rest != null) {
                 // The rest's ensō, small and in the gate's colour, in its current state (SPEC §8.1).
                 Enso(rest.passed, MaterialTheme.colorScheme.primary, Modifier.size(96.dp).padding(bottom = 12.dp))
-            } else if (door == Door.GAMES) {
-                // The Games door wears its games' own icons, up to three, greyed with the door.
-                Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    games.take(3).forEach { GameIcon(it, if (games.size == 1) 96.dp else 64.dp, open) }
-                }
             } else {
-                doorMark(door)?.let { Icon(painterResource(it), contentDescription = null, Modifier.size(96.dp).padding(bottom = 12.dp)) }
+                Icon(painterResource(doorMark(door)), contentDescription = null, Modifier.size(96.dp).padding(bottom = 12.dp))
             }
             Text(stringResource(doorLabel(door)), style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
             if (note != null) {
@@ -196,14 +183,14 @@ internal fun restMark(budget: BudgetNow, now: LocalDateTime): RestMark? {
 }
 
 /**
- * The drawn mark of a door: a globe for the browser, a screen with the play sign for
- * the player, a phone for the open device; null for the Games door, which wears its
- * games' icons ([GameIcon]) or its name.
+ * The mark of a door: a globe for the browser, a screen with the play sign for the
+ * player, a gamepad for the games (painted, keyed to a mask: `drawable-nodpi`), a
+ * phone for the open device. Each is tinted with its button.
  */
-fun doorMark(door: Door): Int? = when (door) {
+fun doorMark(door: Door): Int = when (door) {
     Door.BROWSER -> R.drawable.door_browser
     Door.PLAYER -> R.drawable.door_player
-    Door.GAMES -> null
+    Door.GAMES -> R.drawable.door_games
     Door.DEVICE -> R.drawable.door_device
 }
 

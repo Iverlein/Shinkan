@@ -69,14 +69,10 @@ fun BudgetLine(budget: Budget, modifier: Modifier = Modifier) {
     }
 }
 
-/** The marks of [doors], in the doors' order; the Games door, which has no drawn mark, by its name. */
+/** The marks of [doors], in the doors' order. */
 @Composable
 fun DoorMarks(doors: Set<Door>) {
-    Door.entries.filter { it in doors }.forEach { door ->
-        val mark = doorMark(door)
-        if (mark != null) Mark(mark, stringResource(doorLabel(door)), 26)
-        else Text(stringResource(doorLabel(door)), style = MaterialTheme.typography.labelLarge)
-    }
+    Door.entries.filter { it in doors }.forEach { Mark(doorMark(it), stringResource(doorLabel(it)), 26) }
 }
 
 /** The games of a budget by their own icons (SPEC §4.8), each named for the screen reader. */

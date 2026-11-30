@@ -1202,6 +1202,18 @@ same day it has a mark in the style of the globe and the screen: a gamepad
 painted by Gemini from those two as references, keyed to a mask (machine rule 15:
 no mark is drawn in code), the painting kept in `art/door_games.webp`.
 
+**Found on the owner's tablet** (Galaxy Tab SM-X610, Android 16), the same
+day, and fixed: a session applying the hold restarted the running filter with
+`startForegroundService`, and `FilterService` called `startForeground` only for
+a filter not yet up; the tablet raised *Shinkan beta isn't responding* after ten
+seconds, where the emulator never did. It now calls it on every start. And a
+reinstall there brought up an old Play Store task, unpinned, since that tablet
+refuses to suspend Play and Settings: every application of the hold on the
+closed device now brings the home to the front unless a game is played. Checked
+on `shinkan-test`: a session with no ANR and the filter up; Settings opened
+before the hold, then a reinstall, Shinkan in front and `LOCKED`; a door left
+open through screen off and on.
+
 **Checked** on `shinkan-test`, 2026-11-30, with a repacked LogicLike
 (`com.logicappkids` 2.104.0, React Native) as the game. Closed device,
 `browser,player,games 5 rest 2 games 2`: the home showed the third door with

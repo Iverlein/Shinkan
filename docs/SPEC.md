@@ -1077,9 +1077,12 @@ uninstalled. Release asks for the PIN once more.
   the wall clock, which is protected; a rest the parent ends waits for the
   parent.
 - **The phone app and Settings cannot be suspended**: `setPackagesSuspended`
-  hands them back (found on the emulator, 2026-11-04). On the closed device
-  lock task keeps them out of reach; on the open device closing them does
-  nothing, whatever the door's page says.
+  hands them back (found on the emulator, 2026-11-04), and on a Galaxy Tab
+  (Android 16) the Play Store and Settings (2026-11-30). On the closed device
+  lock task keeps them out of reach, and every application of the hold brings
+  the home to the front unless a game is played, so a task of theirs left from
+  before the hold does not come up when Shinkan's process restarts (§4.1); on
+  the open device closing them does nothing, whatever the door's page says.
 - **A permission granted through adb** over a denial stands until the denial
   is taken off and set again: the denial is a value of the system's policy
   engine, and setting the same value changes nothing. Settings cannot do it,

@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
                         holdLockTask()
                     },
                     onRelease = {
-                        if (inLockTask()) stopLockTask()
+                        if (inLockTask()) leaveLockTask()
                         hold.release()
                     },
                 )
@@ -97,7 +97,22 @@ class MainActivity : ComponentActivity() {
         val dpm = getSystemService(DevicePolicyManager::class.java)
         val pinned = store.policy.pinnedAt(LocalDateTime.now(), store.planState) || GameSession.game != null
         if (pinned && !inLockTask() && dpm.isLockTaskPermitted(packageName)) startLockTask()
-        if (!pinned && inLockTask()) stopLockTask()
+        if (!pinned && inLockTask()) leaveLockTask()
+    }
+
+    /**
+     * Leaves lock task, when this instance may: a pin started by an earlier instance, before
+     * Shinkan's process restarted (an update, a crash), is refused with a SecurityException
+     * ("Invalid uid, expected -1"), which on resume crashed Shinkan again and again (found
+     * 2026-11-30 switching a held closed device to the open form). The pin then stays until
+     * that task ends; the hold is applied as the policy says either way.
+     */
+    private fun leaveLockTask() {
+        try {
+            stopLockTask()
+        } catch (e: SecurityException) {
+            android.util.Log.w("MainActivity", "lock task not left: $e")
+        }
     }
 
     /**

@@ -1214,6 +1214,19 @@ on `shinkan-test`: a session with no ANR and the filter up; Settings opened
 before the hold, then a reinstall, Shinkan in front and `LOCKED`; a door left
 open through screen off and on.
 
+**Also found on the tablet**, the same afternoon: Fish Pop, a Unity game, keeps
+Back for itself, so a session could only end with the budget; the owner left it
+by rebooting. On the closed device lock task now shows the Home button during a
+session (`LOCK_TASK_FEATURE_HOME`), which leads to Shinkan, the home. Not on the
+open device: there Home started a second Shinkan in a home task, which cannot end
+the first one's pin (found on the emulator), so Back stays the only way out
+(SPEC §9.4). And a switch to the open form after Shinkan's process had restarted
+crashed it on every resume: `stopLockTask` from a new instance is refused with a
+`SecurityException`; MainActivity now catches it. Checked on `shinkan-test`: Home
+out of a session on the closed device, the game suspended, `LOCKED`; Home with no
+session changes nothing; Back out of a session on the open device, `NONE`; the
+switch after a restart with no crash.
+
 **Checked** on `shinkan-test`, 2026-11-30, with a repacked LogicLike
 (`com.logicappkids` 2.104.0, React Native) as the game. Closed device,
 `browser,player,games 5 rest 2 games 2`: the home showed the third door with

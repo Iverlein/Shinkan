@@ -194,7 +194,7 @@
     <string name="stage_doors">Open in it</string>
     <string name="stage_budget_doors">Counted on</string>
     <string name="stage_budget_games">Counted on these games</string>
-    <string name="games_intro">The apps ticked here open from the Games door, one at a time, and from nowhere else: outside a game\'s session the app is suspended. While a game is played Shinkan pins it to the screen, so no other app can be opened from it, and Back returns to Shinkan. A budget of the day plan can count the Games door, one game, or both inside a larger budget.</string>
+    <string name="games_intro">The apps ticked here open from the Games door, one at a time, and from nowhere else: outside a game\'s session the app is suspended. While a game is played Shinkan pins it to the screen, so no other app can be opened from it, and Back returns to Shinkan, and on the closed device Home too. A budget of the day plan can count the Games door, one game, or both inside a larger budget.</string>
     <string name="stage_minutes">Minutes of use</string>
     <string name="stage_rest_none">No rest after it</string>
     <string name="stage_rest_minutes">A rest of minutes</string>

@@ -152,7 +152,8 @@ reset protection. §9.4 lists what a determined child can still do.
 registers as a launcher (`CATEGORY_HOME`) and makes itself the default home
 as device owner (`addPersistentPreferredActivity` with the HOME filter);
 lock task mode (`setLockTaskPackages`, Shinkan alone, and the game of a session, §4.8; `setLockTaskFeatures`
-with the keyguard alone, `LOCK_TASK_FEATURE_KEYGUARD`, until A1;
+with the keyguard alone, `LOCK_TASK_FEATURE_KEYGUARD`, until A1, and
+`LOCK_TASK_FEATURE_HOME` beside it during a game's session on this form (§4.8);
 `startLockTask` from its own activity) keeps the child
 in it: no other launcher, no status-bar settings, no recents. The home is
 never behind the device's own lock screen, whether or not a device PIN is
@@ -448,9 +449,12 @@ no recents and no status bar (§4.1), so the game opens no other app: a store
 link, a browser, a social page, an update prompt or a purchase sheet is
 refused by the system as a lock task violation (found on the emulator,
 2026-11-30, with an app's *Install update* and a repacker's *Join now*). The
-child leaves the game by Back into Shinkan, which ends the session: the game
-is suspended again and out of lock task, and on the open device lock task
-ends.
+child leaves the game by Back, and on the closed device by Home as well: there
+lock task shows the Home button during a session (`LOCK_TASK_FEATURE_HOME`) and
+Shinkan is the home, so a game that keeps Back for itself is left that way (found
+with a Unity game on the owner's tablet, 2026-11-30). Back in Shinkan the session
+ends: the game is suspended again and out of lock task, the Home button is gone
+again, and on the open device lock task ends.
 
 A session's time with the screen on, unlocked on the open device, is use of
 the Games door and of the game by its package (`Policy.gameUse`), and on the
@@ -1061,9 +1065,11 @@ uninstalled. Release asks for the PIN once more.
   headset's buttons) is pulled back by the same clamp.
 - **Segments** are community data: one nobody marked is played.
 - **A game is counted by its session**, from the tap to the return into
-  Shinkan, screen on; what the game shows is not seen. Back is the only way
-  out of it: a game that keeps Back for itself holds the child until a budget
-  ends the session. Its purchases and updates go through the store, which a
+  Shinkan, screen on; what the game shows is not seen. On the open device Back
+  is the only way out of it, so a game that keeps Back for itself holds the
+  child until a budget ends the session: Home there would start a second
+  Shinkan in a home task, which cannot end the pin the first one started
+  (§4.8). Its purchases and updates go through the store, which a
   session refuses; the parent updates it with the game taken off the list
   (§8.2), and on the closed device not at all while installs are blocked.
 - **Ads inside a game** are blocked by host alone (§4.8): an ad a game ships

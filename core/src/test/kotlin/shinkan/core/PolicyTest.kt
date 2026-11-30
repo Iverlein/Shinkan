@@ -151,6 +151,22 @@ class PolicyTest {
         assertEquals(text + "\n", PolicyText.render(p))
     }
 
+    @Test fun `a game hides packages during its sessions alone`() {
+        val text = "game com.example.puzzle hide com.android.vending\ngame org.example.fish\n"
+        val p = PolicyText.parse(text)
+        assertEquals(mapOf("com.example.puzzle" to setOf("com.android.vending")), p.hides)
+        assertEquals(setOf("com.android.vending"), p.hiddenFor("com.example.puzzle"))
+        assertEquals(emptySet<String>(), p.hiddenFor("org.example.fish"))
+        assertEquals(emptySet<String>(), p.hiddenFor(null))
+        assertEquals(setOf("com.android.vending"), p.hideable)
+        assertEquals("mode closed\n" + text, PolicyText.render(p))
+        fun problem(line: String) = assertThrows(PolicyText.Malformed::class.java) { PolicyText.parse(line) }.problem
+        assertEquals(TextProblem.GAME, problem("game com.a.b hide"))
+        assertEquals(TextProblem.GAME, problem("game com.a.b show com.c.d"))
+        assertEquals(TextProblem.GAME, problem("game com.a.b hide store"))
+        assertEquals(TextProblem.GAME, problem("game com.a.b hide com.a.b"))
+    }
+
     @Test fun `a door may be counted by two budgets of a span, never counted and free`() {
         val span = PolicyText.parse("plan mon\n  10:00-12:00 browser,player 60 player 30").plans[0].spans[0]
         assertEquals(2, span.budgets.size)

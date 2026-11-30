@@ -28,7 +28,8 @@ import java.time.format.DateTimeFormatter
  * minutes or `parent`; doors joined by a comma share their minutes. A game, by
  * its package, is counted as a door is, in a span that opens `games`; a door or
  * a game may be in several budgets, and a budget inside another fills with it.
- * `game` names a package behind the Games door. A line with
+ * `game` names a package behind the Games door, and `hide` after it the packages
+ * hidden while a session of it runs. A line with
  * no hours, as 1.0 wrote a budget, is turned into a span as it is read
  * ([spans]) and never written. A `window` closes its package too. No
  * `restrict` line means the default set, `restrict none` an empty one. Blank
@@ -73,6 +74,7 @@ object PolicyText {
         var start: String? = null
         val denied = linkedMapOf<String, Set<Capability>>()
         val games = linkedSetOf<String>()
+        val hides = linkedMapOf<String, Set<String>>()
         // The games the spans name, with the line of their first mention, checked against `game` lines at the end.
         val namedGames = linkedMapOf<String, Pair<Int, String>>()
         // The plan being read: its line, its days and its lines so far.
@@ -117,8 +119,15 @@ object PolicyText {
                     planLine = n
                 }
                 "game" -> {
-                    if (parts.size != 2 || !isPackage(parts[1])) throw Malformed(n, line, TextProblem.GAME)
+                    // `game PKG` or `game PKG hide PKG[,PKG]`.
+                    val shape = parts.size == 2 || (parts.size == 4 && parts[2] == "hide")
+                    if (!shape || !isPackage(parts[1])) throw Malformed(n, line, TextProblem.GAME)
                     games += parts[1]
+                    if (parts.size == 4) {
+                        val hidden = parts[3].split(",").toSet()
+                        if (hidden.any { !isPackage(it) || it == parts[1] }) throw Malformed(n, line, TextProblem.GAME)
+                        hides[parts[1]] = hidden
+                    }
                 }
                 "close" -> {
                     if (parts.size != 2) throw Malformed(n, line, TextProblem.CLOSE)
@@ -161,7 +170,7 @@ object PolicyText {
         closePlan()
         namedGames.entries.firstOrNull { it.key !in games }?.let { (pkg, at) -> throw Malformed(at.first, at.second, TextProblem.UNKNOWN_GAME, pkg) }
         return Policy(
-            mode, plans, closed, windows, volumes, if (restrictionsGiven) restrictions else Restriction.DEFAULT, start, denied, games.toList(),
+            mode, plans, closed, windows, volumes, if (restrictionsGiven) restrictions else Restriction.DEFAULT, start, denied, games.toList(), hides,
         )
     }
 
@@ -313,7 +322,10 @@ object PolicyText {
             appendLine("plan ${days(plan.days)}")
             plan.spans.forEach { appendLine("  ${render(it)}") }
         }
-        policy.games.forEach { appendLine("game $it") }
+        policy.games.forEach { pkg ->
+            val hidden = policy.hides[pkg].orEmpty()
+            appendLine(if (hidden.isEmpty()) "game $pkg" else "game $pkg hide ${hidden.sorted().joinToString(",")}")
+        }
         policy.closed.forEach { pkg ->
             appendLine("close $pkg")
             policy.windows.filter { it.pkg == pkg }.forEach { w ->

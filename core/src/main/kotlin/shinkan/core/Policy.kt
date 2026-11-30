@@ -33,6 +33,8 @@ data class Policy(
     val denied: Map<String, Set<Capability>> = emptyMap(),
     /** The games behind the Games door (SPEC §4.8), by package, in order. */
     val games: List<String> = emptyList(),
+    /** For a game, the packages hidden while a session of it runs (SPEC §4.8): a store that would open inside it. */
+    val hides: Map<String, Set<String>> = emptyMap(),
 ) {
     init {
         val days = plans.flatMap { it.days }
@@ -203,6 +205,12 @@ data class Policy(
     /** The seconds left at [now] of the budgets that count [use] (all of them when null), the nearest end; null when none runs down. */
     fun budgetLeft(now: LocalDateTime, state: PlanState, use: InUse?): Long? =
         budgets(now, state).filter { use == null || it.budget.counts(use) }.mapNotNull { it.left }.minOrNull()
+
+    /** The packages hidden at this moment: those the game of the session under way, [game], hides (SPEC §4.8). */
+    fun hiddenFor(game: String?): Set<String> = game?.let { hides[it] }.orEmpty()
+
+    /** Every package some game hides, so that the hold can show again the ones no session hides now. */
+    val hideable: Set<String> get() = hides.values.flatten().toSet()
 
     /** The use of the game [pkg] on this form: its door and itself, and on the open device the whole screen as well. */
     fun gameUse(pkg: String): InUse =

@@ -53,6 +53,7 @@ class DeviceHold(private val context: Context) {
         applyRestrictions(policy)
         applyHome(policy, game)
         applyPackages(policy, now, state, game)
+        applyHidden(policy, game)
         applyPermissions(policy)
         applyFilter()
         scheduleNext(policy, state, now)
@@ -183,6 +184,21 @@ class DeviceHold(private val context: Context) {
     }
 
     /**
+     * What a game hides while its session runs (SPEC §4.8, `game PKG hide PKG`):
+     * `setApplicationHidden` true for the packages the session's [game] hides, false
+     * for every other package some game hides. A store hidden so cannot open its own
+     * screens inside the game's pinned task, which lock task does not refuse.
+     */
+    private fun applyHidden(policy: Policy, game: String?) {
+        val hidden = policy.hiddenFor(game)
+        for (pkg in policy.hideable) {
+            val hide = pkg in hidden
+            if (dpm.isApplicationHidden(admin, pkg) == hide) continue
+            if (!dpm.setApplicationHidden(admin, pkg, hide)) Log.w(TAG, "not ${if (hide) "hidden" else "shown"}: $pkg")
+        }
+    }
+
+    /**
      * The parent's denials (SPEC §4.5): `setPermissionGrantState` DENIED for what a
      * package is refused, and back to DEFAULT for what it no longer is, which leaves
      * the choice to the app's user again. Only what the package asks for.
@@ -279,6 +295,7 @@ class DeviceHold(private val context: Context) {
         for (r in Restriction.entries) dpm.clearUserRestriction(admin, r.key)
         val all = (launchablePackages() + otherHomes()).distinct().toTypedArray()
         if (all.isNotEmpty()) dpm.setPackagesSuspended(admin, all, false)
+        store.policy.hideable.forEach { dpm.setApplicationHidden(admin, it, false) }
         dpm.clearPackagePersistentPreferredActivities(admin, context.packageName)
         otherHomes().forEach { dpm.clearPackagePersistentPreferredActivities(admin, it) }
         dpm.setLockTaskPackages(admin, emptyArray())

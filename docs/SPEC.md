@@ -271,7 +271,9 @@ screen of the open device; a game is named in a budget by its package
 (`com.example.puzzle 10`), never free, in a span that opens `games`, and a door
 or a game may be in several budgets of a span (§4.7); `game` names a package
 behind the Games door (§4.8), one line each, in the order the child sees them,
-and a budget may name only these; `close` names a package of the open device and `window` gives it one
+and a budget may name only these, with `hide` and packages after it
+(`game com.example.puzzle hide com.android.vending`) for what is hidden while a
+session of that game runs; `close` names a package of the open device and `window` gives it one
 span on given weekdays, which may cross midnight and then belongs to the day
 it opens; `permission` refuses a package the camera, the microphone or the
 location (§4.5), one line each; `volume` sets a ceiling (§4.6); `start` gives the browser door's start
@@ -469,6 +471,17 @@ task, the game is suspended, and Shinkan takes the screen with its home. A
 session lives in Shinkan's process: if that dies, the next application of the
 hold suspends the game and ends its task the same way. A rest of a budget
 that does not count `device` pins nothing on the open device.
+
+Lock task refuses another app's new task but not an activity another app opens
+inside the game's own task: Google Play's *rate this app* sheet, which a game
+asks Play for, came up that way inside a pinned game (on the owner's tablet,
+2026-11-30), and a rating given there is posted under the device's Google
+account. A game's line may name packages to hide during its sessions
+(`game PKG hide com.android.vending`, §4.4): `setApplicationHidden` hides them as
+the session starts and shows them again as it ends, on every application of the
+hold and on release, so their screens cannot open inside the game. Not for a
+game whose start needs the hidden app: a game with Google's licence check
+(`com.pairip`) needs the Play Store at every start. Set in the policy as text.
 
 What a game shows is its own; its traffic is the filter's (§5): ad networks are
 blocked by host through the built-in list (§6.5), and a host the list lacks is

@@ -328,7 +328,7 @@
     <string name="problem_plan_days">после plan нужны дни</string>
     <string name="problem_day_repeated">%1$s уже есть в\u00A0одном из\u00A0распорядков выше</string>
     <string name="problem_door_repeated">%1$s в\u00A0этом промежутке и\u00A0без лимита, и\u00A0с\u00A0лимитом</string>
-    <string name="problem_game">после game нужен один пакет</string>
+    <string name="problem_game">после game нужен один пакет, а\u00A0затем hide и\u00A0пакеты, скрытые во\u00A0время игры</string>
     <string name="problem_game_door">%1$s считается в\u00A0промежутке, где не\u00A0открыта дверь games</string>
     <string name="problem_game_without_minutes">после %1$s нужны минуты</string>
     <string name="problem_unknown_game">для %1$s нет строки game</string>

@@ -324,7 +324,7 @@
     <string name="problem_plan_days">plan takes the days</string>
     <string name="problem_day_repeated">%1$s is in an earlier plan</string>
     <string name="problem_door_repeated">%1$s is both free and counted in this span</string>
-    <string name="problem_game">game takes one package</string>
+    <string name="problem_game">game takes one package, then hide and the packages to hide during its sessions</string>
     <string name="problem_game_door">%1$s is counted in a span that does not open games</string>
     <string name="problem_game_without_minutes">%1$s needs minutes after it</string>
     <string name="problem_unknown_game">%1$s has no game line</string>

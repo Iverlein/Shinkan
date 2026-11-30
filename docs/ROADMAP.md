@@ -1227,6 +1227,16 @@ out of a session on the closed device, the game suspended, `LOCKED`; Home with n
 session changes nothing; Back out of a session on the open device, `NONE`; the
 switch after a restart with no crash.
 
+**Play's review sheet**, the same afternoon on the tablet: LogicLike asked Play
+for *rate this app*, which opened inside its pinned task. That tablet refuses to
+suspend Play, and Play's network carries Fish Pop's licence check, so a game's
+line may now hide packages for its sessions (`game com.logicappkids hide
+com.android.vending`, `setApplicationHidden`). Checked on `shinkan-test` with
+Chrome in Play's place (hidden for the session alone, LogicLike unaffected) and
+on the tablet: Play hidden in LogicLike's session, the puzzle and Back with no
+sheet, Play shown at the session's end, Fish Pop's licence check passing after
+it, no crash.
+
 **Checked** on `shinkan-test`, 2026-11-30, with a repacked LogicLike
 (`com.logicappkids` 2.104.0, React Native) as the game. Closed device,
 `browser,player,games 5 rest 2 games 2`: the home showed the third door with

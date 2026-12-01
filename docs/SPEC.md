@@ -49,7 +49,8 @@ on F-Droid.
    filters): that is an app ruling its own windows, not a policy over
    others. One accessibility service exists, for one thing the platform has
    no policy for, at the owner's word (2026-12-01): the volume keys of a game's
-   session and the bar shown for them (`GameKeys`, §4.6). It filters key events
+   session, the bar shown for them (`GameKeys`, §4.6), and volume down held as
+   the way out of a game that keeps Back for itself (§4.8). It filters key events
    and nothing else: it receives no accessibility events, reads no window
    content, and lets every key outside a session pass. The parent turns it
    on; with it off the hold is whole and the games' ceiling is a clamp.
@@ -481,7 +482,17 @@ refused by the system as a lock task violation (found on the emulator,
 child leaves the game by Back, and on the closed device by Home as well: there
 lock task shows the Home button during a session (`LOCK_TASK_FEATURE_HOME`) and
 Shinkan is the home, so a game that keeps Back for itself is left that way (found
-with a Unity game on the owner's tablet, 2026-11-30). The closed home shows over
+with a Unity game on the owner's tablet, 2026-11-30). On both forms, while the
+accessibility service of §2.2 is on, **volume down held for two seconds** in a
+session leaves the game too: `GameKeys` times the key (`GameKeys.LEAVE_HOLD_MS`,
+a shorter press is a volume step as before) and brings Shinkan's own task forward
+(`startActivity` of `MainActivity`, allowed from a bound accessibility service),
+whose resume ends the session as Back into it would. It is the open device's way
+out of such a game. Back itself cannot be taken: the system's on-screen Back, as
+every key the system or a program injects, never reaches a key filter (found on
+`shinkan-test`, 2026-12-01: a hardware Back written with `sendevent` reached
+`onKeyEvent`, the navigation bar's Back and `input keyevent BACK` did not), and a
+tablet has no hardware Back key. The closed home shows over
 the device's lock screen (§4.1) and a game does not, so a game tapped once the
 screen had been off long enough to lock opened on the lock screen (Fish Pop on
 the owner's tablet, 2026-12-01). On a device with no PIN, pattern or password
@@ -1130,11 +1141,12 @@ uninstalled. Release asks for the PIN once more.
   way.
 - **Segments** are community data: one nobody marked is played.
 - **A game is counted by its session**, from the tap to the return into
-  Shinkan, screen on; what the game shows is not seen. On the open device Back
-  is the only way out of it, so a game that keeps Back for itself holds the
-  child until a budget ends the session: Home there would start a second
-  Shinkan in a home task, which cannot end the pin the first one started
-  (§4.8). On the closed device with a device PIN a game tapped while the
+  Shinkan, screen on; what the game shows is not seen. On the open device
+  Back is the way out of it and, with the accessibility service of §2.2 on,
+  volume down held for two seconds; with the service off a game that keeps
+  Back for itself holds the child until a budget ends the session: Home there
+  would start a second Shinkan in a home task, which cannot end the pin the
+  first one started (§4.8). On the closed device with a device PIN a game tapped while the
   device is locked opens on the lock screen, for a parent to unlock: lock task
   cannot turn a secure keyguard off and keep the Home key (§4.8). Its purchases
   and updates go through the store, which a

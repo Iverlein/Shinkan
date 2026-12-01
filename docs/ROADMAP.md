@@ -1326,6 +1326,25 @@ Shinkan's bar full at the ceiling over the Clock and no system panel; after Back
 the service passed the keys (`game null`) and the system's panel took the stream
 to 10.
 
+**Leaving a game that keeps Back**, the same day: on the owner's open-form tablet
+Fish Pop (Unity) ignores Back, the open device's only way out, so a session held
+until its budget ended. The owner asked for Shinkan to take Back in a game. Probed
+on `shinkan-test` with `onKeyEvent` logging every key: a hardware Back written to
+`/dev/input/event1` with `sendevent` reached the service (key 4), the 3-button
+navigation bar's Back and `input keyevent BACK` did not; System UI injects its
+Back, and injected keys skip the input filter. A tablet has no hardware Back, so
+Back cannot be taken. The owner chose volume down held instead: `GameKeys` times
+`KEYCODE_VOLUME_DOWN` in a session (`LEAVE_HOLD_MS` 2000, a `Handler` set on the
+first down and cut on up; the input filter sees no repeats of a key it consumed),
+with or without a games ceiling, and then starts `MainActivity`
+(`FLAG_ACTIVITY_NEW_TASK`, `singleTask`, so Shinkan's own pinned task comes
+forward) whose `onResume` ends the session. A short press stays a volume step.
+Checked on `shinkan-test` with the patched Fish Pop as the game, `mode open`,
+`volume games 50`: Back left the game in front; a 0.3 s press kept it; a 2.5 s
+hold brought `MainActivity` to the top, lock task `NONE`, Fish Pop suspended.
+The same with `volume games` taken out of the policy, where the keys pass to the
+system: the short press stayed in the game, the hold left it.
+
 **Checked** on `shinkan-test`, 2026-11-30, with a repacked LogicLike
 (`com.logicappkids` 2.104.0, React Native) as the game. Closed device,
 `browser,player,games 5 rest 2 games 2`: the home showed the third door with
@@ -1394,6 +1413,8 @@ Nothing waits for the owner.
 - 2026-11-01: device owner, not accessibility or overlays (SPEC §2.2).
 - 2026-12-01: one accessibility service after all, for a game's volume keys and
   their bar alone, at the owner's word; never for the hold (SPEC §2.2, §4.6).
+  The same day, at the owner's word, volume down held two seconds in it leaves
+  a game that keeps Back (SPEC §4.8); Back itself never reaches the service.
 - 2026-11-01: the app filters all the device's traffic itself, as the
   always-on lockdown VPN; `INTERNET` for the tunnel and nothing else
   (SPEC §2.1, §5).

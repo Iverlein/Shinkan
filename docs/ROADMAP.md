@@ -1303,6 +1303,29 @@ panel still drew the media stream's slider beside it, as draggable as before. No
 merged. A game's keys go to the game and then to the system, so short of an
 accessibility service (SPEC §2.2) the clamp is what holds there.
 
+**The games' volume keys**, the same day: the owner, asked, had nothing against
+an accessibility service. `plan/GameKeys` filters key events alone (no event
+types, no window content, `canRetrieveWindowContent` false): while
+`GameSession.game` is set and `volume games` is in the policy, it takes
+`KEYCODE_VOLUME_UP` and `_DOWN`, steps the stream with `Volume.step`, and shows
+the doors' `VolumeBar` in a `TYPE_ACCESSIBILITY_OVERLAY` window (a `ComposeView`
+with a lifecycle of its own), removed as the session ends; every other key, and
+every key outside a session, passes. The clamp stays for the service off and for
+a headset. SPEC §2.2 now allows this one service; the hold still uses none. No
+permission is added (`BIND_ACCESSIBILITY_SERVICE` guards the service, the app
+asks for nothing). The parent's *Volume* page says under *Games* whether the
+keys are Shinkan's, and on the open device opens the accessibility settings.
+Checked on `shinkan-test` with the Clock as the game and `volume games 50`: the
+service turned on by `settings put secure enabled_accessibility_services`,
+bound with `capabilities=8` and no event types, and the input filter's
+`KeyboardInterceptor` on. Keys injected by `adb shell input keyevent` skip the
+filter and the console's `event send` reached nothing, so real presses were
+written to `/dev/input/event1` with `sendevent` under `adb root`: inside the
+game five presses up took 4 to 7 and stopped, two down gave 5, each showing
+Shinkan's bar full at the ceiling over the Clock and no system panel; after Back
+the service passed the keys (`game null`) and the system's panel took the stream
+to 10.
+
 **Checked** on `shinkan-test`, 2026-11-30, with a repacked LogicLike
 (`com.logicappkids` 2.104.0, React Native) as the game. Closed device,
 `browser,player,games 5 rest 2 games 2`: the home showed the third door with
@@ -1369,6 +1392,8 @@ Nothing waits for the owner.
   every other app no network) is gone with 11a: lockdown stayed on, and the
   open device's apps reach the network through the relay.
 - 2026-11-01: device owner, not accessibility or overlays (SPEC §2.2).
+- 2026-12-01: one accessibility service after all, for a game's volume keys and
+  their bar alone, at the owner's word; never for the hold (SPEC §2.2, §4.6).
 - 2026-11-01: the app filters all the device's traffic itself, as the
   always-on lockdown VPN; `INTERNET` for the tunnel and nothing else
   (SPEC §2.1, §5).

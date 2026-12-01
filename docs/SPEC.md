@@ -43,11 +43,16 @@ on F-Droid.
    `app/.../filter/`.
 2. **The platform's own policies for the hold.** Every control of §4 is one
    documented call on `DevicePolicyManager` or one `UserManager`
-   restriction, named next to the feature. No accessibility service, no
-   overlay, no root. Shinkan's own pages, the browser and the player, are
+   restriction, named next to the feature. No overlay, no root, and no
+   accessibility service for the hold. Shinkan's own pages, the browser and the player, are
    governed by Shinkan itself (their hours, their volume ceiling, their
    filters): that is an app ruling its own windows, not a policy over
-   others.
+   others. One accessibility service exists, for one thing the platform has
+   no policy for, at the owner's word (2026-12-01): the volume keys of a game's
+   session and the bar shown for them (`GameKeys`, §4.6). It filters key events
+   and nothing else: it receives no accessibility events, reads no window
+   content, and lets every key outside a session pass. The parent turns it
+   on; with it off the hold is whole and the games' ceiling is a clamp.
 3. **The filter is honest about what it sees.** Encrypted traffic shows a
    host, never a page: a site is blocked by its hosts (§6), a creator by the
    player that knows them (§7). What cannot be done is written in §9.4, not
@@ -338,14 +343,25 @@ already above a ceiling just set. `volume device` means nothing on the
 closed device, nor a door's line on the open one (`Policy.deviceCeiling`).
 
 A **game's session** (§4.8) has a ceiling of its own on both forms,
-`volume games` (`Policy.gameCeiling`). A game is another app, so its keys are
-not Shinkan's: the session holds the ceiling by the same clamp, registered
-as the session starts and dropped as it ends (`DeviceVolume.watch` from
-`GameSession`). The stream is brought down to the ceiling before the game opens,
-and every press inside it that passes the ceiling is pulled back; the system's
-panel shows the press for a moment. On the open device the device's ceiling
-holds beside it, and the lower of the two is the one heard. On the Games page
-itself the keys are the system's.
+`volume games` (`Policy.gameCeiling`). A game is another app, so its keys go
+to the game and then to the system, whose panel has a slider that passes the
+ceiling. Shinkan's accessibility service `GameKeys` (§2.2) filters key events
+(`flagRequestFilterKeyEvents`, `onKeyEvent`): while a session runs and the
+policy has a games ceiling it takes the two volume keys before the game and the
+system see them, steps the media stream as a door does (`Volume.step`), and
+shows the doors' own bar over the game in a window of its own
+(`TYPE_ACCESSIBILITY_OVERLAY`, neither focusable nor touchable), full at the
+ceiling; no system panel comes up. Outside a session every key passes. Beside
+it, the session holds the ceiling by the same clamp as the doors, registered as
+the session starts and dropped as it ends (`DeviceVolume.watch` from
+`GameSession`): the stream is brought down to the ceiling before the game opens,
+and what else moves it (a headset's buttons, or the keys while the service is
+off, when the system's panel shows) is pulled back. The parent turns the service
+on in the system's accessibility settings (*Shinkan games volume*); the parent
+door's volume page says whether it is on, and on the open device opens those
+settings. On the open device the device's ceiling holds beside the games', and
+the lower of the two is the one heard. On the Games page itself the keys are
+the system's.
 The child may always go lower. Ringer and alarm streams are the
 device's own. Block 3d for the doors, 7c for the device, 16 for games.
 
@@ -941,7 +957,8 @@ times typed as `HH:MM`); the closed apps (every launchable package
 by name, a check to close it, its windows added and removed); the games (every
 launchable package by its icon and name, a check to make it a game; one taken
 off leaves every budget that named it); the volume
-ceilings (a switch and a slider in steps of five per door); the
+ceilings (a switch and a slider in steps of five per door, *Games* once a game
+is named, with whether its keys are Shinkan's, §4.6); the
 restrictions (*All restrictions* first, a switch on while any of them is in
 force with how many are, which lifts every one, `restrict none`, and sets every
 one of §4.3 when turned on; then a switch each; *Back to the default set*; and
@@ -1103,13 +1120,14 @@ uninstalled. Release asks for the PIN once more.
   ceilings exist only for the two doors of the closed device (§4.6); there
   the keys never pass the ceiling, and what else changes the volume (a
   headset's buttons) is pulled back by the same clamp. A game's session has a
-  ceiling on both forms, but a clamp too: its keys are the game's, so the
-  system's panel shows a press past the ceiling before the stream is pulled
-  back, and its slider can be dragged to the top. No platform policy hides that
-  panel inside another app; a media session of remote playback held for the
-  session takes the keys, but the panel still shows the media slider beside its
-  own (ROADMAP block 16), and only an accessibility service could take a game's
-  keys (§2.2).
+  ceiling on both forms; its keys are Shinkan's only while the accessibility
+  service of §2.2 is on, which the parent does by hand in the system's settings
+  (Android 13 and later grey it out for an app installed from a file until
+  *Allow restricted settings* in its app info). With it off the system's panel
+  shows in a game and its slider can be dragged to the top before the clamp
+  pulls the stream back. Keys a program injects (`adb shell input keyevent`)
+  never pass an accessibility filter, so they reach the system's panel either
+  way.
 - **Segments** are community data: one nobody marked is played.
 - **A game is counted by its session**, from the tap to the return into
   Shinkan, screen on; what the game shows is not seen. On the open device Back

@@ -28,7 +28,7 @@ by hand before working there:
 | Path | What |
 | --- | --- |
 | `core/` | Pure Kotlin: `Policy` and `Window` (what is usable when, games and their budgets included), `Restriction` (the `UserManager` keys), `PolicyText` (the stored form), `TextProblem` (what is wrong with a line, as a key), `Pin`, `Volume`, `Battery` (the parent door's battery); `adb/`: `AdbClient` and `AdbMessage`, `Pairing` and `Spake2` over `Ed25519`, `AdbKey` (the hold taken through Wireless debugging, SPEC §3.3); `net/`: `Blocklist`, `BuiltinList` and `Category` (the built-in list), `Host`, `Families`, `Link` (what a shared text means), `BlocklistText`, `Segments` (the lookup of §7.5), `DnsQuestion` and `UdpDatagram`/`Checksum` (the filter's packets), `TcpSegment` and `TcpFlow` (the relay's connections), `SeenHosts` (the names of addresses), `ClientHello` (the name TLS shows). Tests in `core/src/test/`. No Android. |
-| `app/` | Compose UI, package `shinkan.app`, application id `io.github.iverlein.shinkan`. `admin/`: `ShinkanAdmin` the device admin receiver, `DeviceHold` the policy applied through `DevicePolicyManager`, `PolicyStore`, `ReapplyReceiver`, `SelfHold`, `LoopbackPorts` and `PairingService` (the hold taken on the device itself). `filter/`: `FilterService` the VPN, `Relay` its TCP, `BlocklistStore`, `ShareActivity` the share target. `plan/`: `PlanClock` the counter, `GameSession` a game played from the Games door (SPEC §4.8), `DeviceVolume`. `ui/`: the pages of SPEC §8, `GamesPage` the games behind the third door. `LauncherIcon`: the alias switch for the icon of SPEC §8.5, drawn in `res/drawable/icon_*.xml`. Interface text in `res/values/strings.xml`. |
+| `app/` | Compose UI, package `shinkan.app`, application id `io.github.iverlein.shinkan`. `admin/`: `ShinkanAdmin` the device admin receiver, `DeviceHold` the policy applied through `DevicePolicyManager`, `PolicyStore`, `ReapplyReceiver`, `SelfHold`, `LoopbackPorts` and `PairingService` (the hold taken on the device itself). `filter/`: `FilterService` the VPN, `Relay` its TCP, `BlocklistStore`, `ShareActivity` the share target. `plan/`: `PlanClock` the counter, `GameSession` a game played from the Games door (SPEC §4.8), `GameKeys` the accessibility service for its volume keys (§4.6), `DeviceVolume`. `ui/`: the pages of SPEC §8, `GamesPage` the games behind the third door. `LauncherIcon`: the alias switch for the icon of SPEC §8.5, drawn in `res/drawable/icon_*.xml`. Interface text in `res/values/strings.xml`. |
 | `fastlane/metadata/android/` | F-Droid store listing per language. |
 | `docs/` | `SPEC.md`, `ROADMAP.md`, `russian.md` the terms and typography of the Russian, `pairip-license-check.md` static analysis of Google Play's PairIP licence check in Fish Pop; `fdroid/` the recipe once submitted. |
 | `art/` | The paintings marks are cut from (machine rule 15: painted, never drawn in code), lossless WebP: `door_games.webp`. |
@@ -118,7 +118,9 @@ rule file, the F-Droid listing. Only the changelog waits for the release.
   of SPEC §7.3, to the platform. Check the merged manifest after adding a
   library.
 - **Only platform policies for the hold** (SPEC §2.2): no accessibility
-  service, no overlay, no root, no watchdog that kills apps. If
+  service for the hold, no overlay, no root, no watchdog that kills apps. The
+  one accessibility service, `GameKeys`, takes a game's volume keys and draws
+  their bar, nothing else: no events, no window content. If
   `DevicePolicyManager` cannot do it, the answer is "not promised", written
   into SPEC §9.4.
 - **The filter sees hosts, not pages** (SPEC §2.3): a creator is blocked by

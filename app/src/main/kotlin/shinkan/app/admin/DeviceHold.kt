@@ -119,12 +119,26 @@ class DeviceHold(private val context: Context) {
      * (found 2026-11-30 with a Unity game on the owner's tablet). Not on the open
      * device: there Home starts a second Shinkan in a home task, which cannot end
      * the pin the first one started (found on the emulator the same day).
+     * And on the closed device with no device PIN the session's lock task drops the
+     * keyguard: the home shows over a locked keyguard, a game does not, so the game
+     * opened on the device's lock screen whenever the screen had been off long
+     * enough to lock (Fish Pop on the owner's tablet, 2026-12-01). Lock task without
+     * the feature turns the keyguard off as the session starts and back on as it
+     * ends, behind the home again. Not with a device PIN, pattern or password: a
+     * secure keyguard turned off so leaves the Home key asking it to verify the
+     * unlock, which it refuses, and the game kept Home (found on the emulator the
+     * same day); the game then opens on the lock screen, for a parent (SPEC §9.4).
      */
     private fun applyHome(policy: Policy, game: String?) {
         val pinnable = listOfNotNull(context.packageName, game).toTypedArray()
-        // The keyguard always stays (below); the Home button only for a game's session on the closed device.
-        val features = DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD or
-            (if (game != null && policy.mode == Mode.CLOSED) DevicePolicyManager.LOCK_TASK_FEATURE_HOME else 0)
+        // A game's session on the closed device has the Home button, and the keyguard unless it asks for a PIN;
+        // everything else keeps the keyguard (below) alone.
+        val session = game != null && policy.mode == Mode.CLOSED
+        val features = when {
+            session && !keyguardSecure() -> DevicePolicyManager.LOCK_TASK_FEATURE_HOME
+            session -> DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD or DevicePolicyManager.LOCK_TASK_FEATURE_HOME
+            else -> DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD
+        }
         val home = IntentFilter(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_HOME)
             addCategory(Intent.CATEGORY_DEFAULT)
@@ -233,6 +247,9 @@ class DeviceHold(private val context: Context) {
         val state = policy.resolve(now, store.planState)
         applyPackages(policy, now, state, sessionGame(policy, now, state))
     }
+
+    /** Whether the device's lock screen asks for a PIN, a pattern or a password. */
+    private fun keyguardSecure(): Boolean = context.getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure
 
     /** The packages with a launcher entry, Shinkan excluded. */
     fun launchablePackages(): List<String> {

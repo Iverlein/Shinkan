@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
 import android.media.AudioManager
 import shinkan.app.admin.PolicyStore
 import shinkan.app.plan.DeviceVolume
@@ -36,14 +35,7 @@ object DoorVolume {
         context.activity()?.volumeControlStream = AudioManager.STREAM_MUSIC
         unwatch(context)
         val ceiling = PolicyStore(context).policy.volumes[door] ?: return
-        DeviceVolume.clamp(context, ceiling)
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                if (DeviceVolume.isMusic(intent)) DeviceVolume.clamp(context, ceiling)
-            }
-        }
-        context.applicationContext.registerReceiver(receiver, DeviceVolume.filter, Context.RECEIVER_NOT_EXPORTED)
-        watch = receiver
+        watch = DeviceVolume.watch(context, ceiling)
     }
 
     fun close(context: Context) {
@@ -53,7 +45,7 @@ object DoorVolume {
     }
 
     private fun unwatch(context: Context) {
-        watch?.let { context.applicationContext.unregisterReceiver(it) }
+        watch?.let { DeviceVolume.unwatch(context, it) }
         watch = null
     }
 

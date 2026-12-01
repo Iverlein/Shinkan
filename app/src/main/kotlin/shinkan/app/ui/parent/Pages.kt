@@ -65,12 +65,13 @@ fun FormPage(policy: Policy, onChange: (Policy) -> Unit) {
 
 /**
  * The volume ceilings (SPEC §4.6): per door on the closed device, one for the
- * device on the open one, each switched on or off and set in steps of five.
+ * device on the open one, and on both one for a game's session once the policy
+ * names a game; each switched on or off and set in steps of five.
  */
 @Composable
 fun VolumesPage(policy: Policy, onChange: (Policy) -> Unit) {
     val doors = (if (policy.mode == Mode.CLOSED) listOf(Door.BROWSER, Door.PLAYER) else listOf(Door.DEVICE)) +
-        policy.volumes.keys
+        listOfNotNull(Door.GAMES.takeIf { policy.games.isNotEmpty() }) + policy.volumes.keys
     Text(stringResource(R.string.volumes_intro))
     Spacer(Modifier.height(12.dp))
     doors.distinct().forEach { door ->

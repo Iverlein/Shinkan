@@ -31,6 +31,27 @@ class DeviceVolume : BroadcastReceiver() {
         /** Brings the media stream down to the device's ceiling, when there is one and it is above. */
         fun clamp(context: Context) = clamp(context, PolicyStore(context).policy.deviceCeiling)
 
+        /**
+         * A ceiling of [percent] held while something other than the keys of a door may
+         * move the stream (SPEC §4.6): the stream brought down now and after every change,
+         * until the returned receiver is given to [unwatch]. A door holds it while in
+         * front (a headset's buttons), a game's session for as long as it runs (§4.8).
+         */
+        fun watch(context: Context, percent: Int): BroadcastReceiver {
+            clamp(context, percent)
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (isMusic(intent)) clamp(context, percent)
+                }
+            }
+            context.applicationContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            return receiver
+        }
+
+        fun unwatch(context: Context, receiver: BroadcastReceiver) {
+            runCatching { context.applicationContext.unregisterReceiver(receiver) }
+        }
+
         /** Brings the media stream down to a ceiling of [percent], when there is one and it is above. */
         fun clamp(context: Context, percent: Int?) {
             percent ?: return

@@ -2,6 +2,7 @@ package shinkan.app.plan
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -20,12 +21,19 @@ import java.time.LocalDateTime
  * hold takes it out of lock task, the system ends its task, and the session
  * ends as Shinkan comes back. Kept in memory alone: a session does not outlive
  * Shinkan's process, and the hold applied after it suspends the game again.
+ *
+ * The game's keys are its own, so the games ceiling (`volume games`, SPEC §4.6) is
+ * held for the session by the clamp of [DeviceVolume.watch]: the stream brought
+ * down as the game opens and pulled back after every change until the session ends.
  */
 object GameSession {
     /** The package of the game being played, or null. */
     @Volatile
     var game: String? = null
         private set
+
+    /** The clamp of the session's ceiling, while one runs. */
+    private var volume: BroadcastReceiver? = null
 
     /** Starts a session of [pkg] from [activity], Shinkan's own; false when the plan keeps the game shut or it cannot be opened. */
     fun start(activity: Activity, pkg: String): Boolean {
@@ -36,6 +44,7 @@ object GameSession {
         val launch = activity.packageManager.getLaunchIntentForPackage(pkg) ?: return false
         PlanClock.flush(activity)
         game = pkg
+        policy.gameCeiling?.let { volume = DeviceVolume.watch(activity, it) }
         // The game resumed and permitted in lock task, then counted from now.
         DeviceHold(activity).apply(now)
         if (activity.getSystemService(ActivityManager::class.java).lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE) {
@@ -57,6 +66,8 @@ object GameSession {
         if (game == null) return
         PlanClock.flush(context)
         game = null
+        volume?.let { DeviceVolume.unwatch(context, it) }
+        volume = null
         DeviceHold(context.applicationContext).apply()
     }
 

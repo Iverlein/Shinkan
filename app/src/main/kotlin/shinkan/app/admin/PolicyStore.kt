@@ -37,6 +37,14 @@ class PolicyStore(context: Context) {
         get() = prefs.getLong(KEY_PIN_LAST, 0L)
         set(value) { prefs.edit().putLong(KEY_PIN_LAST, value).commit() }
 
+    /**
+     * The packages Shinkan has hidden for a game's session (SPEC §4.8), so it shows them again even when the
+     * policy no longer names them: a `hide` taken off while its session ran would otherwise leave the package hidden.
+     */
+    var hidden: Set<String>
+        get() = prefs.getStringSet(KEY_HIDDEN, null)?.toSet().orEmpty()
+        set(value) { prefs.edit().putStringSet(KEY_HIDDEN, value).commit() }
+
     /** The launcher icon the parent chose (SPEC §8.5), by its `LauncherIcon.key`; null until chosen. */
     var icon: String?
         get() = prefs.getString(KEY_ICON, null)
@@ -55,5 +63,6 @@ class PolicyStore(context: Context) {
         const val KEY_PLAN = "plan"
         const val KEY_PIN_WRONG = "pin_wrong"
         const val KEY_PIN_LAST = "pin_last"
+        const val KEY_HIDDEN = "hidden"
     }
 }

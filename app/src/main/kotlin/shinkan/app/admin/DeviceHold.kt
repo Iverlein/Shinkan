@@ -202,14 +202,20 @@ class DeviceHold(private val context: Context) {
      * `setApplicationHidden` true for the packages the session's [game] hides, false
      * for every other package some game hides. A store hidden so cannot open its own
      * screens inside the game's pinned task, which lock task does not refuse.
+     * What Shinkan hid is remembered ([PolicyStore.hidden]) and shown again when
+     * no game hides it any longer, the policy changed or not.
      */
     private fun applyHidden(policy: Policy, game: String?) {
         val hidden = policy.hiddenFor(game)
-        for (pkg in policy.hideable) {
+        val still = mutableSetOf<String>()
+        for (pkg in policy.hideable + store.hidden) {
             val hide = pkg in hidden
-            if (dpm.isApplicationHidden(admin, pkg) == hide) continue
-            if (!dpm.setApplicationHidden(admin, pkg, hide)) Log.w(TAG, "not ${if (hide) "hidden" else "shown"}: $pkg")
+            if (dpm.isApplicationHidden(admin, pkg) != hide && !dpm.setApplicationHidden(admin, pkg, hide)) {
+                Log.w(TAG, "not ${if (hide) "hidden" else "shown"}: $pkg")
+            }
+            if (dpm.isApplicationHidden(admin, pkg)) still += pkg
         }
+        store.hidden = still
     }
 
     /**
@@ -312,7 +318,8 @@ class DeviceHold(private val context: Context) {
         for (r in Restriction.entries) dpm.clearUserRestriction(admin, r.key)
         val all = (launchablePackages() + otherHomes()).distinct().toTypedArray()
         if (all.isNotEmpty()) dpm.setPackagesSuspended(admin, all, false)
-        store.policy.hideable.forEach { dpm.setApplicationHidden(admin, it, false) }
+        (store.policy.hideable + store.hidden).forEach { dpm.setApplicationHidden(admin, it, false) }
+        store.hidden = emptySet()
         dpm.clearPackagePersistentPreferredActivities(admin, context.packageName)
         otherHomes().forEach { dpm.clearPackagePersistentPreferredActivities(admin, it) }
         dpm.setLockTaskPackages(admin, emptyArray())

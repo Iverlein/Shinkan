@@ -1290,6 +1290,18 @@ Checked on `shinkan-test` with the Clock as the game and `volume games 50`
 the game opened, ten presses up inside it left 7, three down gave 4; Back into
 Shinkan ended the session, the game suspended, and the keys on the home took the
 stream to 15 again; the *Volume* page showed *Games, Ceiling: 50 %*.
+On the owner's tablet the same day with Fish Pop (Unity): 15 on the home came down
+to 7 as it opened, ten presses up left 7, three down gave 4, Home gave Shinkan and
+the keys reached 15 again. The owner then found Samsung's panel slider in the game
+could be dragged to the top before the clamp pulled it back, and asked for a bar of
+the game's own, as the doors have. Tried on `shinkan-test`: a `MediaSession` of
+remote playback (`setPlaybackToRemote` with a `VolumeProvider` whose maximum is the
+ceiling's index, `STATE_PLAYING`) held for the session does take the keys
+(`MediaSessionService: Adjusting …shinkan-game-volume… preferSuggestedStream=false`),
+and the panel's first slider became the session's, full at the ceiling; but the
+panel still drew the media stream's slider beside it, as draggable as before. Not
+merged. A game's keys go to the game and then to the system, so short of an
+accessibility service (SPEC §2.2) the clamp is what holds there.
 
 **Checked** on `shinkan-test`, 2026-11-30, with a repacked LogicLike
 (`com.logicappkids` 2.104.0, React Native) as the game. Closed device,

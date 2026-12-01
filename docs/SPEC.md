@@ -1105,7 +1105,11 @@ uninstalled. Release asks for the PIN once more.
   headset's buttons) is pulled back by the same clamp. A game's session has a
   ceiling on both forms, but a clamp too: its keys are the game's, so the
   system's panel shows a press past the ceiling before the stream is pulled
-  back.
+  back, and its slider can be dragged to the top. No platform policy hides that
+  panel inside another app; a media session of remote playback held for the
+  session takes the keys, but the panel still shows the media slider beside its
+  own (ROADMAP block 16), and only an accessibility service could take a game's
+  keys (§2.2).
 - **Segments** are community data: one nobody marked is played.
 - **A game is counted by its session**, from the tap to the return into
   Shinkan, screen on; what the game shows is not seen. On the open device Back

@@ -68,6 +68,7 @@ object GameSession {
         game = null
         volume?.let { DeviceVolume.unwatch(context, it) }
         volume = null
+        GameKeys.sessionEnded()
         DeviceHold(context.applicationContext).apply()
     }
 

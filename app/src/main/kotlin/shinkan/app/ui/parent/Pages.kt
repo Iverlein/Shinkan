@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -99,6 +100,37 @@ fun VolumesPage(policy: Policy, onChange: (Policy) -> Unit) {
                 steps = 19,
             )
         }
+        if (door == Door.GAMES && ceiling != null) GamesKeysLine(policy.mode)
+    }
+}
+
+/**
+ * Whether the games' volume keys are Shinkan's (SPEC §4.6): the accessibility
+ * service is the parent's to turn on; until then the clamp alone holds in a game.
+ * Settings opens from here on the open device only: lock task refuses it on the
+ * closed one.
+ */
+@Composable
+private fun GamesKeysLine(mode: Mode) {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(shinkan.app.plan.GameKeys.enabled(context)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        on = shinkan.app.plan.GameKeys.enabled(context)
+        onPauseOrDispose { }
+    }
+    Text(
+        stringResource(if (on) R.string.volumes_games_keys_on else R.string.volumes_games_keys_off),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    if (!on && mode == Mode.OPEN) {
+        TextButton(onClick = {
+            runCatching {
+                context.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }) { Text(stringResource(R.string.volumes_games_keys_open)) }
     }
 }
 

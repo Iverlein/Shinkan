@@ -3,8 +3,11 @@ package shinkan.app.plan
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.PixelFormat
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
@@ -20,6 +23,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import shinkan.app.MainActivity
 import shinkan.app.admin.PolicyStore
 import shinkan.app.ui.DoorVolume
 import shinkan.app.ui.ShinkanTheme
@@ -36,19 +40,26 @@ import shinkan.core.Volume
  * ceiling, it takes the two volume keys before the game and the system see them,
  * steps the media stream itself as a door does, never above the ceiling, and shows
  * the doors' own bar over the game in a window of its own
- * (`TYPE_ACCESSIBILITY_OVERLAY`, neither focusable nor touchable). Every other key,
- * and every key outside a session, passes untouched. With the service off the
- * session's clamp ([DeviceVolume.watch]) still holds.
+ * (`TYPE_ACCESSIBILITY_OVERLAY`, neither focusable nor touchable). Volume down
+ * held for [LEAVE_HOLD_MS] in a session, ceiling or not, brings Shinkan forward,
+ * which ends the session (SPEC §4.8): the way out of a game that keeps Back for
+ * itself, since the on-screen Back is injected by the system and never reaches
+ * a key filter. Every other key, and every key outside a session, passes
+ * untouched. With the service off the session's clamp ([DeviceVolume.watch])
+ * still holds.
  */
 class GameKeys : AccessibilityService() {
     private var bar: ComposeView? = null
     private var owner: BarOwner? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val leave = Runnable { leaveGame() }
 
     override fun onServiceConnected() {
         running = this
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
+        handler.removeCallbacks(leave)
         hideBar()
         running = null
         return super.onUnbind(intent)
@@ -60,8 +71,13 @@ class GameKeys : AccessibilityService() {
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val up = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
-        if (!up && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return false
-        if (GameSession.game == null) return false
+        val down = event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+        if (!up && !down) return false
+        if (GameSession.game == null) {
+            handler.removeCallbacks(leave)
+            return false
+        }
+        if (down) holdToLeave(event)
         val ceiling = PolicyStore(this).policy.gameCeiling ?: return false
         if (event.action == KeyEvent.ACTION_DOWN) {
             val audio = getSystemService(AudioManager::class.java)
@@ -72,6 +88,24 @@ class GameKeys : AccessibilityService() {
             DoorVolume.show(next, Volume.ceiling(ceiling, max))
         }
         return true
+    }
+
+    /** Times volume down held in a session: [leave] runs once it has been down [LEAVE_HOLD_MS]. */
+    private fun holdToLeave(event: KeyEvent) {
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
+                handler.removeCallbacks(leave)
+                handler.postDelayed(leave, LEAVE_HOLD_MS)
+            }
+            KeyEvent.ACTION_UP -> handler.removeCallbacks(leave)
+        }
+    }
+
+    /** Brings Shinkan's own task forward; its resume ends the session as Back into it would. */
+    private fun leaveGame() {
+        if (GameSession.game == null) return
+        runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { android.util.Log.w(TAG, "Shinkan not brought forward: $it") }
     }
 
     private fun showBar() {
@@ -123,6 +157,11 @@ class GameKeys : AccessibilityService() {
     }
 
     companion object {
+        /** How long volume down is held in a game to leave it. */
+        const val LEAVE_HOLD_MS = 2000L
+
+        private const val TAG = "GameKeys"
+
         @Volatile
         private var running: GameKeys? = null
 

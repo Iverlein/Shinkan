@@ -232,8 +232,8 @@
     <string name="volumes_games_keys_off">Turn on Shinkan\'s games volume in Settings, Accessibility, for its own bar in a game. Until then the system\'s panel shows there, and the volume is pulled back to the ceiling after each change.</string>
     <string name="volumes_games_keys_open">Accessibility settings</string>
     <string name="game_keys_label">Shinkan games volume</string>
-    <string name="game_keys_summary">The volume keys in a game started from Shinkan, kept under the parent\'s ceiling</string>
-    <string name="game_keys_description">While a game started from Shinkan\'s Games door is played, Shinkan takes the two volume keys, sets the media volume itself, never above the ceiling the parent set, and shows its own volume bar over the game. Every other key, and every key outside a game, passes untouched. Shinkan reads nothing on the screen and records nothing.</string>
+    <string name="game_keys_summary">The volume keys in a game started from Shinkan, kept under the parent\'s ceiling; volume down held to leave the game</string>
+    <string name="game_keys_description">While a game started from Shinkan\'s Games door is played, Shinkan takes the two volume keys, sets the media volume itself, never above the ceiling the parent set, and shows its own volume bar over the game. Volume down held for two seconds leaves the game for Shinkan, for a game that ignores Back. Every other key, and every key outside a game, passes untouched. Shinkan reads nothing on the screen and records nothing.</string>
 
     <!-- The browser's start page (SPEC §7.6) -->
     <string name="start_intro">The page the browser opens on. An address or a site\'s name; anything else becomes a search with safe search on.</string>

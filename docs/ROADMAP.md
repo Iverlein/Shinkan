@@ -1278,6 +1278,19 @@ lock task refused no activity. It is LogicLike's own: a section that wants a
 subscription the account does not have, or the repacked build. Nothing changed in
 Shinkan; the hide went back on LogicLike's line.
 
+**The games' own volume ceiling**, the same day, at the owner's word ("like
+YouTube and the browser, set to 50 %"): `volume games` parsed already, since
+`Door.GAMES` is a door, but held nowhere. `Policy.gameCeiling` reads it on both
+forms; `GameSession` registers the clamp of the doors, now
+`DeviceVolume.watch`, as a session starts and drops it as it ends; the parent's
+*Volume* page offers *Games* once the policy names a game. A game's keys are its
+own, so this is the clamp, not the doors' key handling (SPEC §4.6, §9.4).
+Checked on `shinkan-test` with the Clock as the game and `volume games 50`
+(speaker maximum 15, ceiling 7): the stream at 15 on the home came down to 7 as
+the game opened, ten presses up inside it left 7, three down gave 4; Back into
+Shinkan ended the session, the game suspended, and the keys on the home took the
+stream to 15 again; the *Volume* page showed *Games, Ceiling: 50 %*.
+
 **Checked** on `shinkan-test`, 2026-11-30, with a repacked LogicLike
 (`com.logicappkids` 2.104.0, React Native) as the game. Closed device,
 `browser,player,games 5 rest 2 games 2`: the home showed the third door with

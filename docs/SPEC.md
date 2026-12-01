@@ -277,7 +277,7 @@ and a budget may name only these, with `hide` and packages after it
 session of that game runs; `close` names a package of the open device and `window` gives it one
 span on given weekdays, which may cross midnight and then belongs to the day
 it opens; `permission` refuses a package the camera, the microphone or the
-location (§4.5), one line each; `volume` sets a ceiling (§4.6); `start` gives the browser door's start
+location (§4.5), one line each; `volume` sets a ceiling (§4.6), of a door, of `games` for a game's session or of `device`; `start` gives the browser door's start
 page, an `http` or `https` address (§7.6); `restrict` names one of §4.3 by
 the enum's name. When no `restrict` line is written the default set applies;
 `restrict none` lifts them all. A `window` line closes its package as a
@@ -336,8 +336,18 @@ ceiling when it is exceeded, a clamp that acts after the change, not a lock
 (§9.4), and the hold does the same whenever it is applied, for a stream
 already above a ceiling just set. `volume device` means nothing on the
 closed device, nor a door's line on the open one (`Policy.deviceCeiling`).
+
+A **game's session** (§4.8) has a ceiling of its own on both forms,
+`volume games` (`Policy.gameCeiling`). A game is another app, so its keys are
+not Shinkan's: the session holds the ceiling by the same clamp, registered
+as the session starts and dropped as it ends (`DeviceVolume.watch` from
+`GameSession`). The stream is brought down to the ceiling before the game opens,
+and every press inside it that passes the ceiling is pulled back; the system's
+panel shows the press for a moment. On the open device the device's ceiling
+holds beside it, and the lower of the two is the one heard. On the Games page
+itself the keys are the system's.
 The child may always go lower. Ringer and alarm streams are the
-device's own. Block 3d for the doors, 7c for the device.
+device's own. Block 3d for the doors, 7c for the device, 16 for games.
 
 ### 4.7 The day plan: spans, budgets and rests
 
@@ -495,6 +505,9 @@ hides it, so a `hide` taken off the policy during its session leaves nothing
 hidden (found on the owner's tablet, 2026-12-01). Not for a
 game whose start needs the hidden app: a game with Google's licence check
 (`com.pairip`) needs the Play Store at every start. Set in the policy as text.
+
+A session has its own volume ceiling, `volume games` (§4.6), held by a clamp
+for as long as the session runs.
 
 What a game shows is its own; its traffic is the filter's (§5): ad networks are
 blocked by host through the built-in list (§6.5), and a host the list lacks is
@@ -1089,7 +1102,10 @@ uninstalled. Release asks for the PIN once more.
   app that sets the volume itself is pulled down again each time. Per-app
   ceilings exist only for the two doors of the closed device (§4.6); there
   the keys never pass the ceiling, and what else changes the volume (a
-  headset's buttons) is pulled back by the same clamp.
+  headset's buttons) is pulled back by the same clamp. A game's session has a
+  ceiling on both forms, but a clamp too: its keys are the game's, so the
+  system's panel shows a press past the ceiling before the stream is pulled
+  back.
 - **Segments** are community data: one nobody marked is played.
 - **A game is counted by its session**, from the tap to the return into
   Shinkan, screen on; what the game shows is not seen. On the open device Back

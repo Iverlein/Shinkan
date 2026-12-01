@@ -76,7 +76,7 @@ order. Numbers are identifiers and do not change when the order does.
 | 13 | A plan of spans, with budgets inside them | done 2026-11-04 |
 | 14 | The battery on the parent door | done 2026-11-07 |
 | 15 | The hold taken on the device itself, through Wireless debugging | done 2026-11-07 on the emulator; a real device unrun |
-| 16 | Games: the third door, each game played alone and pinned, budgets inside budgets | done 2026-11-30 on the emulator |
+| 16 | Games: the third door, each game played alone and pinned, budgets inside budgets | done 2026-11-30 on the emulator; fixes 2026-12-01 on the owner's tablet |
 | A1 | Lock task features tuned on real devices: notifications, power dialog, keyguard [§4.1] | |
 | A2 | The icon drawn: the crest by default; the gate, the drawn gate and the seal 関 chosen on the parent door [§8.5] | done 2026-11-01 |
 | A3 | Translations: Russian, written here by `docs/russian.md` | done 2026-11-04: the whole interface, the parser's errors, the listing and the README, checked by `tools/check_strings.py` and on the emulator. No Weblate (owner, 2026-11-04) |
@@ -1238,20 +1238,45 @@ sheet, Play shown at the session's end, Fish Pop's licence check passing after
 it, no crash.
 
 **The lock screen over a game**, 2026-12-01, from the owner's tablet: Fish Pop
-tapped on the closed device mostly opened on the device's lock screen (Swipe),
-since the home shows over the keyguard and the game does not. On a device with no
-PIN lock task now drops `LOCK_TASK_FEATURE_KEYGUARD` for the session and has
-`LOCK_TASK_FEATURE_HOME` alone. Dropped with a PIN too, the game opened but Home
-did nothing: the keyguard turned off while secure makes Home ask it to verify
-the unlock, and it refuses; so with a PIN the keyguard stays and the game opens
-on the PIN pad, as before (SPEC §9.4). Checked on `shinkan-test` with the Clock as
-the game: with `locksettings set-pin 1234` the lock screen over the game reproduced
-on main; with the fix and a Swipe lock (`locksettings set-disabled false`) a sleep
-and wake left the keyguard behind the home, the game opened over it with no lock
-screen (`isKeyguardShowing=false`, lock task flags 4), stayed after a sleep and
-wake inside it, and Home gave Shinkan, the game suspended, flags 32 and the
-keyguard back behind the home; with the PIN the flags were 36 and the PIN pad
-came up as before.
+tapped on the closed device mostly opened on the device's lock screen, since the
+home shows over the keyguard and the game does not; it did so whenever the screen
+had been off long enough to lock. On a device with no PIN lock task now drops
+`LOCK_TASK_FEATURE_KEYGUARD` for the session and has `LOCK_TASK_FEATURE_HOME`
+alone. Dropped with a PIN too, the game opened but Home did nothing: the keyguard
+turned off while secure makes Home ask it to verify the unlock, and it refuses;
+so with a PIN the keyguard stays and the game opens on the PIN pad, as before
+(SPEC §9.4). Checked on `shinkan-test` with the Clock as the game: with
+`locksettings set-pin 1234` the lock screen over the game reproduced on main; with
+the fix and a Swipe lock (`locksettings set-disabled false`) a sleep and wake left
+the keyguard behind the home, the game opened over it with no lock screen
+(`isKeyguardShowing=false`, lock task flags 4), stayed after a sleep and wake
+inside it, and Home gave Shinkan, the game suspended, flags 32 and the keyguard
+back behind the home; with the PIN the flags were 36 and the PIN pad came up as
+before. The tablet turned out to have a device PIN (`CredentialType: PIN`), so the
+fix could not act there: the owner set its screen lock to None the same day
+(`CredentialType: NONE`, `locksettings get-disabled` true), which leaves no lock
+screen for a game to open on, and the tablet went back to the closed form.
+
+**A hide taken off during its session**, the same day: `applyHidden` walked only
+the packages the policy hides, so a `hide` removed while its game's session ran
+left the package hidden for good, nothing naming it any more (found with Play
+hidden in LogicLike's session on the tablet). `PolicyStore.hidden` now keeps what
+Shinkan hid; each application walks it beside the policy's packages, and release
+shows both (SPEC §4.8, §9.2). Checked on `shinkan-test` with the Clock hiding
+Chrome: the hide taken off during the session, the next application showed
+Chrome and emptied the set; a plain session still hid Chrome and Back showed it.
+
+**LogicLike's personal plan**, the same day, from the tablet: its games opened and
+closed again within a second or two, while its other games played. The tablet's
+log ruled Shinkan out step by step. With Play hidden in the session (`game
+com.logicappkids hide com.android.vending`) LogicLike's billing check failed
+(`RNIapModule: responseCode: 3`, billing unavailable); with the hide taken off it
+answered (`responseCode: 0`, no purchases) and the games still closed; with
+LogicLike taken off the games and opened from Samsung's launcher, no lock task,
+they closed the same way. The filter refused none of its names (no NXDOMAIN) and
+lock task refused no activity. It is LogicLike's own: a section that wants a
+subscription the account does not have, or the repacked build. Nothing changed in
+Shinkan; the hide went back on LogicLike's line.
 
 **Checked** on `shinkan-test`, 2026-11-30, with a repacked LogicLike
 (`com.logicappkids` 2.104.0, React Native) as the game. Closed device,

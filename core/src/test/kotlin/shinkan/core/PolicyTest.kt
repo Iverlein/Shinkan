@@ -359,6 +359,14 @@ class PolicyTest {
         assertEquals(null, Policy(mode = Mode.OPEN).deviceCeiling)
     }
 
+    @Test fun `the games ceiling holds on both forms`() {
+        val volumes = mapOf(Door.GAMES to 50, Door.DEVICE to 30)
+        assertEquals(50, Policy(mode = Mode.OPEN, volumes = volumes).gameCeiling)
+        assertEquals(50, Policy(mode = Mode.CLOSED, volumes = volumes).gameCeiling)
+        assertEquals(null, Policy(mode = Mode.CLOSED, volumes = mapOf(Door.PLAYER to 20)).gameCeiling)
+        assertEquals(50, PolicyText.parse("mode closed\nvolume games 50\n").gameCeiling)
+    }
+
     @Test fun `permission lines read back as they were written`() {
         val text = "mode open\nclose com.b\npermission com.a deny camera\npermission com.a deny location\npermission com.b deny microphone\nvolume device 70\n"
         val policy = PolicyText.parse(text)

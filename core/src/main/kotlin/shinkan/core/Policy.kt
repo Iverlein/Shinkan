@@ -325,6 +325,13 @@ data class Policy(
     /** The ceiling of the whole device in percent (SPEC §4.6): the open device's alone, a `volume device` line means nothing on the closed one. */
     val deviceCeiling: Int? get() = volumes[Door.DEVICE].takeIf { mode == Mode.OPEN }
 
+    /**
+     * The ceiling of a game's session in percent (SPEC §4.6, §4.8): `volume games`, on
+     * both forms, since a session is the same on each; on the open device the device's
+     * ceiling holds beside it, so the lower of the two is the one heard.
+     */
+    val gameCeiling: Int? get() = volumes[Door.GAMES]
+
     /** The apps closed at [now], sorted, each with when it next opens: what the open device's home lists (SPEC §8.1). */
     fun closedApps(now: LocalDateTime): List<ClosedApp> =
         closedPackagesAt(now).sorted().map { pkg ->

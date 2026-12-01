@@ -153,7 +153,8 @@ registers as a launcher (`CATEGORY_HOME`) and makes itself the default home
 as device owner (`addPersistentPreferredActivity` with the HOME filter);
 lock task mode (`setLockTaskPackages`, Shinkan alone, and the game of a session, §4.8; `setLockTaskFeatures`
 with the keyguard alone, `LOCK_TASK_FEATURE_KEYGUARD`, until A1, and
-`LOCK_TASK_FEATURE_HOME` beside it during a game's session on this form (§4.8);
+`LOCK_TASK_FEATURE_HOME` beside it during a game's session on this form, in place
+of it for the session when the device has no PIN (§4.8);
 `startLockTask` from its own activity) keeps the child
 in it: no other launcher, no status-bar settings, no recents. The home is
 never behind the device's own lock screen, whether or not a device PIN is
@@ -454,9 +455,18 @@ refused by the system as a lock task violation (found on the emulator,
 child leaves the game by Back, and on the closed device by Home as well: there
 lock task shows the Home button during a session (`LOCK_TASK_FEATURE_HOME`) and
 Shinkan is the home, so a game that keeps Back for itself is left that way (found
-with a Unity game on the owner's tablet, 2026-11-30). Back in Shinkan the session
+with a Unity game on the owner's tablet, 2026-11-30). The closed home shows over
+the device's lock screen (§4.1) and a game does not, so a game tapped once the
+screen had been off long enough to lock opened on the lock screen (Fish Pop on
+the owner's tablet, 2026-12-01). On a device with no PIN, pattern or password
+(`KeyguardManager.isDeviceSecure` false) lock task drops the keyguard for the
+session (`LOCK_TASK_FEATURE_HOME` alone), which turns it off as the game opens and
+through a sleep inside the game, and keeps it again after. With a PIN the keyguard
+stays: turned off so, a secure keyguard makes the Home key wait for an unlock it
+refuses (found on the emulator the same day), and a game keeping Back would hold
+the child (§9.4). Back in Shinkan the session
 ends: the game is suspended again and out of lock task, the Home button is gone
-again, and on the open device lock task ends.
+again, the keyguard is back behind the home, and on the open device lock task ends.
 
 A session's time with the screen on, unlocked on the open device, is use of
 the Games door and of the game by its package (`Policy.gameUse`), and on the
@@ -1082,7 +1092,10 @@ uninstalled. Release asks for the PIN once more.
   is the only way out of it, so a game that keeps Back for itself holds the
   child until a budget ends the session: Home there would start a second
   Shinkan in a home task, which cannot end the pin the first one started
-  (§4.8). Its purchases and updates go through the store, which a
+  (§4.8). On the closed device with a device PIN a game tapped while the
+  device is locked opens on the lock screen, for a parent to unlock: lock task
+  cannot turn a secure keyguard off and keep the Home key (§4.8). Its purchases
+  and updates go through the store, which a
   session refuses; the parent updates it with the game taken off the list
   (§8.2), and on the closed device not at all while installs are blocked.
 - **Ads inside a game** are blocked by host alone (§4.8): an ad a game ships

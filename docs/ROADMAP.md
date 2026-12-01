@@ -1237,6 +1237,22 @@ on the tablet: Play hidden in LogicLike's session, the puzzle and Back with no
 sheet, Play shown at the session's end, Fish Pop's licence check passing after
 it, no crash.
 
+**The lock screen over a game**, 2026-12-01, from the owner's tablet: Fish Pop
+tapped on the closed device mostly opened on the device's lock screen (Swipe),
+since the home shows over the keyguard and the game does not. On a device with no
+PIN lock task now drops `LOCK_TASK_FEATURE_KEYGUARD` for the session and has
+`LOCK_TASK_FEATURE_HOME` alone. Dropped with a PIN too, the game opened but Home
+did nothing: the keyguard turned off while secure makes Home ask it to verify
+the unlock, and it refuses; so with a PIN the keyguard stays and the game opens
+on the PIN pad, as before (SPEC §9.4). Checked on `shinkan-test` with the Clock as
+the game: with `locksettings set-pin 1234` the lock screen over the game reproduced
+on main; with the fix and a Swipe lock (`locksettings set-disabled false`) a sleep
+and wake left the keyguard behind the home, the game opened over it with no lock
+screen (`isKeyguardShowing=false`, lock task flags 4), stayed after a sleep and
+wake inside it, and Home gave Shinkan, the game suspended, flags 32 and the
+keyguard back behind the home; with the PIN the flags were 36 and the PIN pad
+came up as before.
+
 **Checked** on `shinkan-test`, 2026-11-30, with a repacked LogicLike
 (`com.logicappkids` 2.104.0, React Native) as the game. Closed device,
 `browser,player,games 5 rest 2 games 2`: the home showed the third door with

@@ -489,7 +489,10 @@ asks Play for, came up that way inside a pinned game (on the owner's tablet,
 account. A game's line may name packages to hide during its sessions
 (`game PKG hide com.android.vending`, §4.4): `setApplicationHidden` hides them as
 the session starts and shows them again as it ends, on every application of the
-hold and on release, so their screens cannot open inside the game. Not for a
+hold and on release, so their screens cannot open inside the game. What Shinkan
+hid is remembered (§9.2) and shown again at the next application once no game
+hides it, so a `hide` taken off the policy during its session leaves nothing
+hidden (found on the owner's tablet, 2026-12-01). Not for a
 game whose start needs the hidden app: a game with Google's licence check
 (`com.pairip`) needs the Play Store at every start. Set in the policy as text.
 
@@ -1046,7 +1049,8 @@ at the share target and at release.
 
 ### 9.2 Storage
 
-Policy text, block list, PIN hash and the PIN's wrong attempts are in device-protected shared
+Policy text, block list, PIN hash and the PIN's wrong attempts, and the packages hidden for a
+game's session (§4.8), are in device-protected shared
 preferences, readable before the first unlock after a boot so the hold and
 the filter come up at boot. Only the device owner reads them; `allowBackup`
 is off.

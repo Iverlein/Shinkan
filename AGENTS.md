@@ -15,13 +15,24 @@ This file holds the layout, the commands, the session protocol and the bans
 no path can catch. Rules bound to a part of the tree live in `.agents/rules/`,
 one file per area, loaded when a file under its paths is read or edited:
 Claude Code reads the directory through the symlink `.claude/rules`,
-Antigravity reads it natively. An agent without such a loader opens the file
-by hand before working there:
+Antigravity reads it natively; OpenCode and the others load nothing from it.
+So before the first edit under a path in the table, any agent that does not
+see the rule file's text in its context reads the file itself:
 
 | Working in | Read | Holds |
 | --- | --- | --- |
 | `app/`, `core/`, `tools/emulator/` | `.agents/rules/app.md` | Platform policies for the hold, nothing of Shinkan's through the tunnel, the emulator and never a real device, how the hold and the filter are checked |
 | `fastlane/`, `docs/fdroid/`, `app/build.gradle.kts`, `README.md` | `.agents/rules/release.md` | Docs on every feature merge, the permission check, releases |
+
+## Language
+
+English everywhere — code, docs, commit messages, the dialogue — except
+what a parent reads in Russian: `res/values-ru/`, `README.ru.md` and
+`fastlane/metadata/android/ru-RU/`. There every sentence is Russian, by
+`docs/russian.md`; an English word stays only where its section «What stays
+English» keeps it (the policy-text words, brands). A new or changed string
+gets its Russian in the same commit, and `python3 tools/check_strings.py`
+passes.
 
 ## Layout
 

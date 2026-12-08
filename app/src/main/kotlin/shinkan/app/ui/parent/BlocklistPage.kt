@@ -36,9 +36,8 @@ import shinkan.core.net.Category
 /**
  * The block list (SPEC §6, §8.2): the built-in categories, each a switch, with
  * ads and trackers always on; and the whole list as its text (sites, creators,
- * categories, passes), editable and read back by its parser. Unlike the policy
- * it is not a draft: a change is stored and the filter reads it at once, as a
- * shared link is (§6.2).
+ * categories, passes), editable and read back by its parser. A change is stored
+ * and the filter reads it at once, as a shared link is (§6.2).
  */
 @Composable
 fun BlocklistPage() {

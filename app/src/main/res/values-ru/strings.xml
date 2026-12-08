@@ -78,14 +78,10 @@
 
     <!-- The parent door (SPEC §8.2) -->
     <string name="parent_title">Родителям</string>
-    <string name="parent_status_held">Shinkan управляет этим устройством.</string>
     <!-- The battery on the parent door (SPEC §8.2). -->
     <string name="battery_level">Батарея: %1$d\u00A0%%</string>
     <string name="battery_charging">Батарея: %1$d\u00A0%%, заряжается</string>
     <string name="battery_full">Батарея: %1$d\u00A0%%, заряжена</string>
-    <string name="parent_mode_closed">Закрытое устройство: Shinkan\u00A0— это весь главный экран.</string>
-    <string name="parent_mode_open">Открытое устройство: главный экран остаётся, выбранные приложения закрыты.</string>
-    <string name="parent_back">Назад</string>
 
     <!-- The PIN (SPEC §9.1) -->
     <string name="pin_set_title">Задайте PIN-код родителя</string>
@@ -131,16 +127,11 @@
     <string name="filter_notice">Shinkan фильтрует трафик устройства</string>
 
     <!-- The parent's editor (SPEC §8.2, §4.4) -->
-    <string name="edit_title">Правила</string>
+    <string name="tab_now">Сейчас</string>
+    <string name="tab_rules">Правила</string>
+    <string name="tab_device">Устройство</string>
     <string name="edit_back">Назад</string>
-    <string name="edit_apply">Применить</string>
-    <string name="edit_discard">Отменить изменения</string>
-    <string name="edit_unsaved">Изменения ещё не применены.</string>
-    <string name="edit_applied">Применено.</string>
     <string name="edit_problem">Не применено. Строка %1$d текста: %2$s</string>
-    <string name="edit_leave_title">Применить изменения?</string>
-    <string name="edit_leave_body">Неприменённые изменения пропадут, когда раздел закроется.</string>
-    <string name="edit_keep">Продолжить</string>
     <string name="edit_done">Готово</string>
     <string name="edit_cancel">Отмена</string>
 

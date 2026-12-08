@@ -98,7 +98,8 @@ fun PlansPage(policy: Policy, onChange: (Policy) -> Unit) {
                         Mini("↑", stringResource(R.string.stage_up), si > 0) { move(si - 1) }
                         Mini("↓", stringResource(R.string.stage_down), si < plan.spans.lastIndex) { move(si + 1) }
                         Mini("✎", stringResource(R.string.stage_edit)) { span = EditSpan(pi, si, s) }
-                        Mini("✕", stringResource(R.string.stage_remove)) {
+                        // A plan has a span at least (SPEC §4.4): its last goes with the plan itself.
+                        Mini("✕", stringResource(R.string.stage_remove), plan.spans.size > 1) {
                             withPlan(pi, plan.copy(spans = plan.spans.filterIndexed { j, _ -> j != si }))
                         }
                     }
@@ -130,12 +131,18 @@ fun PlansPage(policy: Policy, onChange: (Policy) -> Unit) {
         }
     }
     val free = DayOfWeek.entries.filter { day -> policy.plans.none { day in it.days } }
+    // A new plan holds the free days and starts with its first span, so it is whole as it is added.
     Button(enabled = free.isNotEmpty(), onClick = {
-        onChange(policy.copy(plans = policy.plans + Plan(free.toSet(), emptyList())))
+        span = EditSpan(policy.plans.size, null, Span(LocalTime.of(8, 0), LocalTime.of(12, 0), doors.toSet()))
     }) { Text(stringResource(R.string.plans_add)) }
 
     span?.let { e ->
         SpanDialog(e.initial, (doors + e.initial.doors).distinct(), onDismiss = { span = null }) { changed ->
+            if (e.plan == policy.plans.size) {
+                onChange(policy.copy(plans = policy.plans + Plan(free.toSet(), listOf(changed))))
+                span = null
+                return@SpanDialog
+            }
             val plan = policy.plans[e.plan]
             val at = e.span
             withPlan(e.plan, plan.copy(spans = if (at == null) plan.spans + changed else plan.spans.toMutableList().also { it[at] = changed }))

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,17 +22,19 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,31 +78,44 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** The sections of the parent's editor (SPEC §8.2), each a page of its own. */
-private enum class Section(val title: Int) {
-    FORM(R.string.section_form),
-    PLANS(R.string.section_plans),
-    APPS(R.string.section_apps),
-    GAMES(R.string.section_games),
-    VOLUMES(R.string.section_volumes),
-    BROWSER(R.string.section_browser),
-    RESTRICTIONS(R.string.section_restrictions),
-    BLOCKLIST(R.string.section_blocklist),
-    SEGMENTS(R.string.section_segments),
-    THEME(R.string.section_theme),
-    TEXT(R.string.section_text),
+/** The three tabs of the parent door (SPEC §8.2). */
+private enum class DoorTab(val title: Int) {
+    NOW(R.string.tab_now),
+    RULES(R.string.tab_rules),
+    DEVICE(R.string.tab_device),
+}
+
+/** The sections of the policy (SPEC §8.2), each a page of its own, in the order of their tab. */
+private enum class Section(val title: Int, val tab: DoorTab) {
+    PLANS(R.string.section_plans, DoorTab.RULES),
+    GAMES(R.string.section_games, DoorTab.RULES),
+    APPS(R.string.section_apps, DoorTab.RULES),
+    BLOCKLIST(R.string.section_blocklist, DoorTab.RULES),
+    SEGMENTS(R.string.section_segments, DoorTab.RULES),
+    BROWSER(R.string.section_browser, DoorTab.RULES),
+    VOLUMES(R.string.section_volumes, DoorTab.RULES),
+    FORM(R.string.section_form, DoorTab.DEVICE),
+    RESTRICTIONS(R.string.section_restrictions, DoorTab.DEVICE),
+    THEME(R.string.section_theme, DoorTab.DEVICE),
+    TEXT(R.string.section_text, DoorTab.DEVICE),
+    ;
+
+    /** Whether the section means anything on [policy]'s form: the closed apps are the open device's alone (SPEC §4.1). */
+    fun shown(policy: Policy): Boolean = this != APPS || policy.mode == Mode.OPEN
 }
 
 /**
- * The parent door (SPEC §8.2): the hold's status, the day plan now with its counters, the policy's
- * sections, *Apply now*, the icon, *Release this device*.
+ * The parent door (SPEC §8.2) in three tabs: *Now* (the battery, the day plan now
+ * with its counters, the time given), *Rules* (what the child may use and when)
+ * and *Device* (the form, the restrictions, the look, the policy as text,
+ * *Release this device*); *Close* beside the title.
  *
- * The sections edit a draft of the policy; *Apply now* checks it by its own text
- * ([PolicyText.problem], so the editor and a pasted text meet one parser), stores
- * it and applies the hold. A changed day plan takes over where the old one
- * stood: the minutes used and a rest under way in the span of this moment are
- * measured by the new budgets ([Policy.takeOver]). The theme is not part of the
- * policy and is pinned at once.
+ * Every change holds at once: checked by its own text ([PolicyText.problem], so
+ * the editor and a pasted text meet one parser), stored and applied to the hold.
+ * A change the parser refuses is not stored and the section says why. A changed
+ * day plan takes over where the old one stood: the minutes used and a rest under
+ * way in the span of this moment are measured by the new budgets
+ * ([Policy.takeOver]). The theme is not part of the policy and is pinned at once.
  */
 @Composable
 fun ParentPage(
@@ -115,20 +131,20 @@ fun ParentPage(
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     var stored by remember { mutableStateOf(store.policy) }
-    var draft by remember { mutableStateOf(stored) }
+    var tab by rememberSaveable { mutableStateOf(DoorTab.NOW) }
     var section by remember { mutableStateOf<Section?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    var leaving by remember { mutableStateOf(false) }
-
-    /** Checks the draft by its text, stores it and applies the hold; false when it cannot be stored. */
-    fun applyDraft(): Boolean {
-        val problem = PolicyText.problem(draft)
+    /** Checks [next] by its text, stores it and applies the hold; false, with the reason shown, when the parser refuses it. */
+    fun commit(next: Policy): Boolean {
+        val problem = PolicyText.problem(next)
         if (problem != null) {
             message = resources.getString(R.string.edit_problem, problem.line, resources.problem(problem.problem, problem.detail))
             return false
         }
-        val clean = PolicyText.parse(PolicyText.render(draft))
+        message = null
+        val clean = PolicyText.parse(PolicyText.render(next))
+        if (clean == store.policy) return true
         if (clean.plans != store.policy.plans) {
             // The use so far counted under the plan it was used under, then carried into the new one (SPEC §8.2).
             PlanClock.flush(context)
@@ -137,35 +153,19 @@ fun ParentPage(
         }
         store.policy = clean
         stored = clean
-        draft = clean
         hold.apply()
         PlanClock.refresh(context)
         onApplied()
-        message = resources.getString(R.string.edit_applied)
         return true
     }
 
-    // Leaving the door with changes not applied asks first; the door closing by itself drops them.
-    val leave = { if (draft != stored) leaving = true else onBack() }
-    if (leaving) {
-        AlertDialog(
-            onDismissRequest = { leaving = false },
-            title = { Text(stringResource(R.string.edit_leave_title)) },
-            text = { Text(stringResource(R.string.edit_leave_body)) },
-            confirmButton = {
-                Row {
-                    TextButton(onClick = {
-                        leaving = false
-                        onBack()
-                    }) { Text(stringResource(R.string.edit_discard)) }
-                    TextButton(onClick = {
-                        leaving = false
-                        if (applyDraft()) onBack()
-                    }) { Text(stringResource(R.string.edit_apply)) }
-                }
-            },
-            dismissButton = { TextButton(onClick = { leaving = false }) { Text(stringResource(R.string.edit_keep)) } },
-        )
+    /** A change to the plan state from the *Now* tab: what was in use counted first, then [change], then the hold. */
+    fun planNow(change: (Policy, LocalDateTime, PlanState) -> PlanState) {
+        PlanClock.flush(context)
+        val now = LocalDateTime.now()
+        store.planState = change(store.policy, now, store.planState)
+        hold.apply(now)
+        PlanClock.refresh(context)
     }
 
     val open = section
@@ -174,113 +174,87 @@ fun ParentPage(
         Column(Modifier.verticalScroll(rememberScrollState())) {
             TextButton(onClick = { section = null }) { Text(stringResource(R.string.edit_back)) }
             Text(stringResource(open.title), style = MaterialTheme.typography.headlineSmall)
+            message?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
             Spacer(Modifier.height(16.dp))
-            val edit: (Policy) -> Unit = { draft = it }
+            val edit: (Policy) -> Unit = { commit(it) }
             when (open) {
-                Section.FORM -> FormPage(draft, edit)
-                Section.PLANS -> PlansPage(draft, edit)
-                Section.APPS -> AppsPage(draft, hold, edit)
-                Section.GAMES -> GamesListPage(draft, hold, edit)
-                Section.VOLUMES -> VolumesPage(draft, edit)
-                Section.BROWSER -> StartPage(draft, edit)
-                Section.RESTRICTIONS -> RestrictionsPage(draft, edit)
+                Section.FORM -> FormPage(stored, edit)
+                Section.PLANS -> PlansPage(stored, edit)
+                Section.APPS -> AppsPage(stored, hold, edit)
+                Section.GAMES -> GamesListPage(stored, hold, edit)
+                Section.VOLUMES -> VolumesPage(stored, edit)
+                Section.BROWSER -> StartPage(stored, edit)
+                Section.RESTRICTIONS -> RestrictionsPage(stored, edit)
                 Section.BLOCKLIST -> BlocklistPage()
                 Section.SEGMENTS -> SegmentsPage()
                 Section.THEME -> ThemePage(theme, onTheme)
-                Section.TEXT -> TextPage(draft, edit)
+                Section.TEXT -> TextPage(stored, edit)
             }
             Spacer(Modifier.height(24.dp))
         }
         return
     }
 
-    Column(Modifier.verticalScroll(rememberScrollState())) {
-        BackHandler(onBack = leave)
-        Text(stringResource(R.string.parent_title), style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.parent_status_held))
-        Spacer(Modifier.height(4.dp))
-        BatteryLine()
-        Spacer(Modifier.height(4.dp))
-        val form = if (stored.mode == Mode.CLOSED) R.string.parent_mode_closed else R.string.parent_mode_open
-        Text(stringResource(form))
-        Spacer(Modifier.height(16.dp))
-        PlanNow(
-            stored, counted,
-            onOpenNow = {
-                // *Open now* (SPEC §8.2): the rest ends, the next stage begins, the hold follows.
-                val now = LocalDateTime.now()
-                store.planState = store.policy.openNow(now, store.policy.resolve(now, store.planState))
-                hold.apply(now)
-                PlanClock.refresh(context)
-            },
-            onReset = {
-                // *Reset the counters* (SPEC §8.2): the seconds under way counted first, so they go with the rest.
-                PlanClock.flush(context)
-                val now = LocalDateTime.now()
-                store.planState = store.policy.resetUse(now, store.planState)
-                hold.apply(now)
-                PlanClock.refresh(context)
-            },
-            onGive = { minutes ->
-                // *Give time now* (SPEC §4.9): what was in use before the tap counted under the plan first.
-                PlanClock.flush(context)
-                val now = LocalDateTime.now()
-                store.planState = store.policy.grant(now, store.planState, minutes)
-                hold.apply(now)
-                PlanClock.refresh(context)
-            },
-            onEnd = { door ->
-                PlanClock.flush(context)
-                val now = LocalDateTime.now()
-                store.planState = store.policy.endGrant(now, store.planState, door)
-                hold.apply(now)
-                PlanClock.refresh(context)
-            },
-        )
-        Spacer(Modifier.height(24.dp))
-        Text(stringResource(R.string.edit_title), style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(4.dp))
-        Section.entries.forEach { s ->
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        section = s
-                        message = null
-                    }
-                    .padding(vertical = 12.dp),
-            ) {
-                Text(stringResource(s.title), style = MaterialTheme.typography.titleSmall)
-                Text(summary(s, draft, theme), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.parent_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = onBack) { Text(stringResource(R.string.door_close)) }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(12.dp))
-        if (draft != stored) Text(stringResource(R.string.edit_unsaved), color = MaterialTheme.colorScheme.primary)
-        message?.let { Text(it) }
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Button(onClick = { applyDraft() }) { Text(stringResource(R.string.edit_apply)) }
-            if (draft != stored) {
-                OutlinedButton(onClick = {
-                    draft = stored
-                    message = null
-                }) { Text(stringResource(R.string.edit_discard)) }
+        PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = MaterialTheme.colorScheme.background) {
+            DoorTab.entries.forEach { t ->
+                Tab(selected = t == tab, onClick = { tab = t }, text = { Text(stringResource(t.title)) })
             }
         }
-        Spacer(Modifier.height(24.dp))
-        IconChoice(store)
-        Spacer(Modifier.height(24.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Button(onClick = leave) { Text(stringResource(R.string.parent_back)) }
-            OutlinedButton(onClick = onRelease) { Text(stringResource(R.string.release_button)) }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 16.dp)) {
+            when (tab) {
+                DoorTab.NOW -> {
+                    BatteryLine()
+                    Spacer(Modifier.height(16.dp))
+                    PlanNow(
+                        stored, counted,
+                        // *Open now* (SPEC §8.2): the rests end, their budgets fill, the hold follows.
+                        onOpenNow = { planNow { p, now, s -> p.openNow(now, p.resolve(now, s)) } },
+                        // *Reset the counters* (SPEC §8.2): the seconds under way counted first, so they go with the rest.
+                        onReset = { planNow { p, now, s -> p.resetUse(now, s) } },
+                        // *Give time now* (SPEC §4.9): what was in use before the tap counted under the plan first.
+                        onGive = { minutes -> planNow { p, now, s -> p.grant(now, s, minutes) } },
+                        onEnd = { door -> planNow { p, now, s -> p.endGrant(now, s, door) } },
+                    )
+                }
+                DoorTab.RULES, DoorTab.DEVICE -> {
+                    Section.entries.filter { it.tab == tab && it.shown(stored) }.forEach { s ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    section = s
+                                    message = null
+                                }
+                                .padding(vertical = 12.dp),
+                        ) {
+                            Text(stringResource(s.title), style = MaterialTheme.typography.titleSmall)
+                            Text(summary(s, stored, theme), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    if (tab == DoorTab.DEVICE) {
+                        Spacer(Modifier.height(24.dp))
+                        IconChoice(store)
+                        Spacer(Modifier.height(32.dp))
+                        OutlinedButton(onClick = onRelease) {
+                            Text(stringResource(R.string.release_button), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
-/** One line under a section's name: what the draft holds there. */
+/** One line under a section's name: what the policy holds there. */
 @Composable
 private fun summary(section: Section, policy: Policy, theme: ThemePin): String = when (section) {
     Section.FORM -> stringResource(if (policy.mode == Mode.CLOSED) R.string.summary_form_closed else R.string.summary_form_open)

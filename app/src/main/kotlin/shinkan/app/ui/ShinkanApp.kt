@@ -73,8 +73,8 @@ private enum class Page { HOME, BROWSER, PLAYER, GAMES, DOOR_PIN, DOOR, RELEASE_
  * the PIN (§8.2, §9.1), which closes to the home after [DoorIdle] without a
  * touch and whenever Shinkan leaves the screen; release behind the PIN once
  * more (§9.3). [onSetUp] runs once the PIN is set and applies the hold;
- * [onRelease] hands the device back; [onApplied] follows the editor's
- * *Apply now* (the form may have changed); [onRest] follows the open device's
+ * [onRelease] hands the device back; [onApplied] follows every change made
+ * on the parent door (the form may have changed); [onRest] follows the open device's
  * rest starting or ending; [onTheme] pins the theme.
  */
 @Composable

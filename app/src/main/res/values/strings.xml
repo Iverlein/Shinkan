@@ -81,14 +81,10 @@
 
     <!-- The parent door (SPEC §8.2) -->
     <string name="parent_title">Parent</string>
-    <string name="parent_status_held">Shinkan holds this device.</string>
     <!-- The battery on the parent door (SPEC §8.2). -->
     <string name="battery_level">Battery %1$d%%</string>
     <string name="battery_charging">Battery %1$d%%, charging</string>
     <string name="battery_full">Battery %1$d%%, charged</string>
-    <string name="parent_mode_closed">The closed device: Shinkan is the whole home.</string>
-    <string name="parent_mode_open">The open device: the launcher stays, the named apps are closed.</string>
-    <string name="parent_back">Back</string>
 
     <!-- The PIN (SPEC §9.1) -->
     <string name="pin_set_title">Set the parent\'s PIN</string>
@@ -133,16 +129,11 @@
     <string name="filter_channel">Filter</string>
     <string name="filter_notice">Shinkan filters this device</string>
     <!-- The parent's editor (SPEC §8.2, §4.4) -->
-    <string name="edit_title">The policy</string>
+    <string name="tab_now">Now</string>
+    <string name="tab_rules">Rules</string>
+    <string name="tab_device">Device</string>
     <string name="edit_back">Back to the door</string>
-    <string name="edit_apply">Apply now</string>
-    <string name="edit_discard">Discard changes</string>
-    <string name="edit_unsaved">Changes not yet applied.</string>
-    <string name="edit_applied">Applied.</string>
     <string name="edit_problem">Not applied. Line %1$d of the text: %2$s</string>
-    <string name="edit_leave_title">Apply the changes?</string>
-    <string name="edit_leave_body">What is not applied is dropped when the door closes.</string>
-    <string name="edit_keep">Keep editing</string>
     <string name="edit_done">Done</string>
     <string name="edit_cancel">Cancel</string>
 

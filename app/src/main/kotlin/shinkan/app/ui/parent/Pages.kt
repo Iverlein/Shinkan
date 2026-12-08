@@ -77,6 +77,8 @@ fun VolumesPage(policy: Policy, onChange: (Policy) -> Unit) {
     Spacer(Modifier.height(12.dp))
     doors.distinct().forEach { door ->
         val ceiling = policy.volumes[door]
+        // The slider moves on its own and the ceiling is applied when it is let go: each change applies the hold.
+        var moving by remember(door, ceiling) { mutableStateOf(ceiling) }
         Row(
             Modifier
                 .fillMaxWidth()
@@ -88,14 +90,15 @@ fun VolumesPage(policy: Policy, onChange: (Policy) -> Unit) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(doorLabel(door)), style = MaterialTheme.typography.titleMedium)
-                Text(if (ceiling == null) stringResource(R.string.volumes_none) else stringResource(R.string.volumes_ceiling, ceiling))
+                Text(moving?.let { stringResource(R.string.volumes_ceiling, it) } ?: stringResource(R.string.volumes_none))
             }
             Switch(checked = ceiling != null, onCheckedChange = null)
         }
         if (ceiling != null) {
             Slider(
-                value = ceiling.toFloat(),
-                onValueChange = { v -> onChange(policy.copy(volumes = policy.volumes + (door to (v / 5).roundToInt() * 5))) },
+                value = (moving ?: ceiling).toFloat(),
+                onValueChange = { v -> moving = (v / 5).roundToInt() * 5 },
+                onValueChangeFinished = { moving?.let { onChange(policy.copy(volumes = policy.volumes + (door to it))) } },
                 valueRange = 0f..100f,
                 steps = 19,
             )
@@ -229,8 +232,8 @@ fun ThemePage(theme: ThemePin, onTheme: (ThemePin) -> Unit) {
 
 /**
  * The policy as its text (SPEC §4.4): rendered, editable, read back by the
- * parser on *Use this text*; a malformed line is named by its number and the
- * draft stays as it was.
+ * parser and applied on *Use this text*; a malformed line is named by its number
+ * and the policy stays as it was.
  */
 @Composable
 fun TextPage(policy: Policy, onChange: (Policy) -> Unit) {

@@ -24,7 +24,7 @@ import shinkan.core.net.Segments
 
 /**
  * Which segments the player skips and who is asked for them (SPEC §7.5, §8.2). Kept
- * with the block list, and like it stored at once rather than drafted.
+ * with the block list, and like it stored at once.
  */
 @Composable
 fun SegmentsPage() {

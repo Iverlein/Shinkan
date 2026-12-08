@@ -3,12 +3,15 @@ package shinkan.app.player
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -34,6 +37,20 @@ object Extractor {
             )
             ready = true
         }
+    }
+
+    /**
+     * A video's streams and details (SPEC §7.2), asked for once more when the first
+     * answer fails for any reason but the video's own (private, removed, restricted):
+     * the platform's answers to the extractor's several requests fail now and then.
+     */
+    fun streamInfo(url: String): StreamInfo = try {
+        StreamInfo.getInfo(ServiceList.YouTube, url)
+    } catch (e: ContentNotAvailableException) {
+        throw e
+    } catch (e: Exception) {
+        if (io.github.iverlein.shinkan.BuildConfig.DEBUG) android.util.Log.w("Player", "info failed once: $e")
+        StreamInfo.getInfo(ServiceList.YouTube, url)
     }
 
     /** The extractor's [Downloader] on OkHttp. */

@@ -158,6 +158,8 @@ fun PlayerPage(onClose: () -> Unit) {
     }
     var streams by remember { mutableStateOf<Media.Streams?>(null) }
     var playingHeight by remember { mutableStateOf(0) }
+    // A stream that failed to load, for the recovery below (SPEC §7.2).
+    val failure = remember { kotlinx.coroutines.flow.MutableSharedFlow<androidx.media3.common.PlaybackException>(extraBufferCapacity = 4) }
     val player = remember {
         val http = DefaultHttpDataSource.Factory().setUserAgent(Extractor.OkDownloader.USER_AGENT)
         // A decoder that fails to start gives way to the next one (Media3's fallback); one that
@@ -179,13 +181,21 @@ fun PlayerPage(onClose: () -> Unit) {
                 ) {
                     player.prepare()
                     player.play()
+                } else if (error.errorCode in androidx.media3.common.PlaybackException.ERROR_CODE_IO_UNSPECIFIED..androidx.media3.common.PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE) {
+                    failure.tryEmit(error)
                 }
             }
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
     }
-    val view = remember { PlayerView(context).apply { this.player = player } }
+    // A wait for the stream shows as one, not as a picture stopped (SPEC §7.2).
+    val view = remember {
+        PlayerView(context).apply {
+            this.player = player
+            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+        }
+    }
     DisposableEffect(Unit) { onDispose { player.release() } }
 
     // The video's segments (SPEC §7.5): asked for once as it opens, the video playing meanwhile.
@@ -337,7 +347,7 @@ fun PlayerPage(onClose: () -> Unit) {
         val (info, hidden, next) = withContext(Dispatchers.IO) {
             Extractor.init()
             val hides = Creators.check(context)
-            val info = StreamInfo.getInfo(ServiceList.YouTube, url)
+            val info = Extractor.streamInfo(url)
             Triple(info, hides(info.uploaderUrl), info.relatedItems.filterIsInstance<StreamInfoItem>().filterNot { hides(it.uploaderUrl) })
         }
         if (hidden) {
@@ -353,6 +363,58 @@ fun PlayerPage(onClose: () -> Unit) {
             error = noStream
             player.stop()
         }
+    }
+
+    /**
+     * A stream that stopped loading (SPEC §7.2): the player prepares again from where it
+     * was; an answer refused (403: the addresses expire after some hours) asks the
+     * platform for the video's streams anew. After three failures within half a minute
+     * of the video it stops and says so, and the play button tries again.
+     */
+    var failures by remember { mutableStateOf(0) }
+    var failedAt by remember { mutableStateOf(-1L) }
+    LaunchedEffect(stream?.url) {
+        failures = 0
+        failedAt = -1L
+    }
+    LaunchedEffect(Unit) {
+        failure.collect { e ->
+            val info = stream ?: return@collect
+            val at = player.currentPosition
+            if (failedAt < 0 || at - failedAt > 30_000) failures = 0
+            failedAt = at
+            if (++failures > 3) {
+                error = failed
+                return@collect
+            }
+            if (io.github.iverlein.shinkan.BuildConfig.DEBUG) android.util.Log.w("Player", "stream failed at $at, try $failures: $e")
+            if (e.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {
+                val again = runCatching { withContext(Dispatchers.IO) { Extractor.streamInfo(info.url) } }.getOrNull()
+                if (stream?.url != info.url) return@collect
+                if (again == null) {
+                    error = failed
+                    return@collect
+                }
+                val found = Media.streams(again)
+                streams = found
+                if (!playQuality(found, quality, at)) error = noStream
+            } else {
+                delay(1_000)
+                if (stream?.url != info.url) return@collect
+                player.prepare()
+                player.play()
+            }
+        }
+    }
+    // Playing again clears what the failures said.
+    DisposableEffect(player) {
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying && error == failed && stream != null) error = null
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
     }
 
     fun openChannel(url: String) = load {

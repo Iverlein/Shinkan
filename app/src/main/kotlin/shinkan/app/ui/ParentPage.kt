@@ -57,12 +57,15 @@ import shinkan.app.ui.parent.segmentsSummary
 import shinkan.app.ui.parent.blocklistSummary
 import shinkan.app.ui.parent.FormPage
 import shinkan.app.ui.parent.GamesListPage
+import shinkan.app.ui.parent.GrantDialog
+import shinkan.app.ui.parent.GrantLines
 import shinkan.app.ui.parent.PlansPage
 import shinkan.app.ui.parent.RestrictionsPage
 import shinkan.app.ui.parent.StartPage
 import shinkan.app.ui.parent.TextPage
 import shinkan.app.ui.parent.ThemePage
 import shinkan.app.ui.parent.VolumesPage
+import shinkan.core.Door
 import shinkan.core.Mode
 import shinkan.core.PlanState
 import shinkan.core.Policy
@@ -219,6 +222,21 @@ fun ParentPage(
                 hold.apply(now)
                 PlanClock.refresh(context)
             },
+            onGive = { minutes ->
+                // *Give time now* (SPEC §4.9): what was in use before the tap counted under the plan first.
+                PlanClock.flush(context)
+                val now = LocalDateTime.now()
+                store.planState = store.policy.grant(now, store.planState, minutes)
+                hold.apply(now)
+                PlanClock.refresh(context)
+            },
+            onEnd = { door ->
+                PlanClock.flush(context)
+                val now = LocalDateTime.now()
+                store.planState = store.policy.endGrant(now, store.planState, door)
+                hold.apply(now)
+                PlanClock.refresh(context)
+            },
         )
         Spacer(Modifier.height(24.dp))
         Text(stringResource(R.string.edit_title), style = MaterialTheme.typography.titleMedium)
@@ -301,7 +319,15 @@ private fun summary(section: Section, policy: Policy, theme: ThemePin): String =
  * *Reset the counters* once anything of the span is counted (SPEC §8.2, §4.7).
  */
 @Composable
-private fun PlanNow(policy: Policy, counted: PlanState, onOpenNow: () -> Unit, onReset: () -> Unit) {
+private fun PlanNow(
+    policy: Policy,
+    counted: PlanState,
+    onOpenNow: () -> Unit,
+    onReset: () -> Unit,
+    onGive: (Map<Door, Int>) -> Unit,
+    onEnd: (Door) -> Unit,
+) {
+    var giving by remember { mutableStateOf(false) }
     val now = LocalDateTime.now()
     val state = policy.resolve(now, counted)
     val span = state.day?.let { policy.planFor(it) }?.spans?.getOrNull(state.span)
@@ -328,12 +354,22 @@ private fun PlanNow(policy: Policy, counted: PlanState, onOpenNow: () -> Unit, o
             Text(words)
         }
     }
-    if (state.uses.isNotEmpty()) {
+    // Time a parent gave, beside the budgets it lifts (SPEC §4.9).
+    GrantLines(policy, state, onEnd)
+    val grantable = policy.grantable
+    if (state.uses.isNotEmpty() || grantable.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
-        // A row that wraps: the two buttons in Russian are wider than a phone.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // A row that wraps: the buttons in Russian are wider than a phone.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.resting) Button(onClick = onOpenNow) { Text(stringResource(R.string.plan_open_now)) }
-            OutlinedButton(onClick = onReset) { Text(stringResource(R.string.plan_reset)) }
+            if (state.uses.isNotEmpty()) OutlinedButton(onClick = onReset) { Text(stringResource(R.string.plan_reset)) }
+            if (grantable.isNotEmpty()) OutlinedButton(onClick = { giving = true }) { Text(stringResource(R.string.grant_give_now)) }
+        }
+    }
+    if (giving) {
+        GrantDialog(policy, grantable, onDismiss = { giving = false }) {
+            giving = false
+            onGive(it)
         }
     }
 }

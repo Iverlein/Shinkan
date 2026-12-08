@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.iverlein.shinkan.R
 import kotlinx.coroutines.delay
 import shinkan.app.admin.PolicyStore
+import shinkan.core.Door
 import shinkan.core.PlanState
 import java.time.Duration
 import java.time.LocalDateTime
@@ -88,7 +89,10 @@ fun GamesPage(store: PolicyStore, counted: PlanState, onPlay: (String) -> Unit, 
                 val open = policy.gameOpenAt(pkg, now, state)
                 val budget = policy.budgetOf(policy.gameUse(pkg), now, state)
                 val rest = budget?.let { restMark(it, now) }
+                // Time a parent gave the Games door opens every game to its end (SPEC §4.9).
+                val until = state.grants[Door.GAMES]
                 val note = when {
+                    open && until != null -> stringResource(R.string.home_until, clock(until))
                     open -> budget?.left?.let { stringResource(R.string.home_left, (it + 59) / 60) }
                     rest != null -> rest.minutes?.let { stringResource(R.string.home_resting, it) }
                         ?: stringResource(R.string.home_resting_parent)

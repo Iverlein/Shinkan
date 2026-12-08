@@ -12,6 +12,7 @@
     <string name="home_opens_on">Opens %1$s %2$s</string>
     <string name="home_closed">Closed</string>
     <string name="home_left">%1$d min left</string>
+    <string name="home_until">Open until %1$s</string>
     <string name="home_depleted">Budget used up</string>
     <string name="support_depleted">The time budget of this span is used up.</string>
 
@@ -31,6 +32,14 @@
     <string name="plan_rest_parent">Resting until a parent opens.</string>
     <string name="plan_open_now">Open now</string>
     <string name="plan_reset">Reset the counters</string>
+    <string name="grant_give_now">Give time now</string>
+    <string name="grant_hint">From now, by the clock, on top of the day plan.</string>
+    <string name="grant_hint_open">From now, by the clock, on top of the day plan. The screen\'s rest lifts only for This device.</string>
+    <string name="grant_minutes">Minutes</string>
+    <string name="grant_give">Give</string>
+    <string name="grant_bad_minutes">Minutes are a whole number from 1 to %1$d.</string>
+    <string name="grant_until">Given until %1$s</string>
+    <string name="grant_end">End</string>
 
     <!-- The doors (SPEC §8.1) -->
     <string name="door_browser">Browser</string>

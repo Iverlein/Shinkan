@@ -91,12 +91,15 @@ fun HomePage(store: PolicyStore, counted: PlanState, onDoor: (Door) -> Unit, onP
             val games = policy.games.filter { installed(context.packageManager, it) }
             for (door in listOfNotNull(Door.BROWSER, Door.PLAYER, Door.GAMES.takeIf { games.isNotEmpty() })) {
                 val isOpen = door in open
-                val budget = policy.budgetOf(door, now, state)
+                // Time a parent gave the door holds it open on top of the plan (SPEC §4.9).
+                val until = state.grants[door]?.takeIf { isOpen }
+                val budget = policy.budgetOf(door, now, state)?.takeIf { until == null }
                 val left = budget?.left?.takeIf { isOpen }
                 val rest = budget?.let { restMark(it, now) }
                 // On the open device the budget is the whole screen's, and so is what opens it again.
-                val depleted = budget?.depleted == true || policy.depletedAt(now, state)
+                val depleted = until == null && (budget?.depleted == true || policy.depletedAt(now, state))
                 val note = when {
+                    until != null -> stringResource(R.string.home_until, clock(until))
                     depleted -> stringResource(R.string.home_depleted) + "\n" +
                         opensNote(policy.nextOpening(if (held || !policy.depletedAt(now, state)) door else Door.DEVICE, now, state), now)
                     rest != null -> rest.minutes?.let { stringResource(R.string.home_resting, it) }
@@ -201,6 +204,9 @@ fun doorLabel(door: Door): Int = when (door) {
     Door.GAMES -> R.string.door_games
     Door.DEVICE -> R.string.door_device
 }
+
+/** A moment of today as the pages show it: 17:30, or 5:30 PM. */
+internal fun clock(at: LocalDateTime): String = at.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
 
 /** "Opens at 16:00" today, "Opens Tue 06:00" on another day, "Closed" when not within a week. */
 @Composable

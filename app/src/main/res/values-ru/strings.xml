@@ -11,6 +11,7 @@
     <string name="home_opens_on">Откроется: %1$s, %2$s</string>
     <string name="home_closed">Закрыто</string>
     <string name="home_left">Ещё %1$d\u00A0мин</string>
+    <string name="home_until">Открыто до\u00A0%1$s</string>
     <string name="home_depleted">Лимит исчерпан</string>
     <string name="support_depleted">Лимит времени на\u00A0этот промежуток исчерпан.</string>
     <string name="home_resting">Отдых: %1$d\u00A0мин</string>
@@ -34,6 +35,14 @@
     <string name="plan_rest_parent">Отдых, пока не откроет родитель.</string>
     <string name="plan_open_now">Открыть сейчас</string>
     <string name="plan_reset">Сбросить счётчики</string>
+    <string name="grant_give_now">Дать время сейчас</string>
+    <string name="grant_hint">С\u00A0этой минуты, по\u00A0часам, сверх распорядка дня.</string>
+    <string name="grant_hint_open">С\u00A0этой минуты, по\u00A0часам, сверх распорядка дня. Отдых экрана снимает только время для всего устройства.</string>
+    <string name="grant_minutes">Минут</string>
+    <string name="grant_give">Дать</string>
+    <string name="grant_bad_minutes">Укажите целое число минут от\u00A01 до\u00A0%1$d.</string>
+    <string name="grant_until">Дано до\u00A0%1$s</string>
+    <string name="grant_end">Завершить</string>
 
     <!-- The doors (SPEC §8.1) -->
     <string name="door_browser">Браузер</string>

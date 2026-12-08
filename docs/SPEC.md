@@ -982,18 +982,24 @@ small *Parent* link leads to §8.2.
 
 ### 8.2 Parent door
 
-PIN entry, then: the hold's status; the battery, a drawn cell filled to its
-level with the percent and whether it charges, vermilion at 15 % and under
-with no power in (`Battery`, from the sticky `ACTION_BATTERY_CHANGED`, live
-while the door is open); the form (§4.1); the policy as a list
-(the doors' windows and ceilings on the closed device, the closed apps with
-their windows and the device ceiling on the open device, restrictions); the
-block list (sites, creators, the built-in categories of §6.5, the segment
-categories of §7.5); the day plan with its current span, what is left of
-it, *Open now* during a rest and *Reset the counters* (§4.7), the time a parent
-gave each door with its end and *End*, beside the budgets, and *Give time now*
-in the same row as the two (§4.9); the icon (§8.5);
-the theme (§8.6); *Apply now*; *Release this device*.
+PIN entry, then the door: its title with *Close* beside it, and three tabs,
+*Now* first each time the door opens.
+
+- **Now**: the battery, a drawn cell filled to its level with the percent and
+  whether it charges, vermilion at 15 % and under with no power in (`Battery`,
+  from the sticky `ACTION_BATTERY_CHANGED`, live while the door is open); the
+  day plan with its current span and what is left of each budget; the time a
+  parent gave each door with its end and *End* (§4.9); then in one row *Open
+  now* during a rest, *Reset the counters* (§4.7) and *Give time now* (§4.9).
+- **Rules**, what the child may use and when, a section each with a line of
+  what it holds: the day plans; the games; the closed apps, on the open device
+  alone (§4.1); the block list (sites, creators, the built-in categories of
+  §6.5); the video segments (§7.5); the browser's start page (§7.6); the
+  volume ceilings (§4.6).
+- **Device**: the form (§4.1); the restrictions (§4.3); the theme (§8.6); the
+  policy as text (§4.4); the icon (§8.5); *Release this device* (§9.3).
+
+The door says nothing of the hold itself: it opens only on a held device.
 
 *Reset the counters* stands under the current span once anything of it is
 counted: a minute used, a rest under way, a budget used up. It clears the count
@@ -1005,7 +1011,7 @@ rest. The plan itself is not changed, and the next span starts as it would
 have. *Open now* is narrower: it ends the rests and fills their budgets alone,
 leaving what is used of the others.
 
-The policy is edited in sections, each a page: the form (two choices); the
+Each section is a page: the form (two choices); the
 day plans (a card per plan with its weekdays as chips, a weekday of another
 plan greyed, and its spans, each moved up or down, edited in a dialog or
 removed, with its budgets under it, added, edited and removed there, every
@@ -1031,17 +1037,23 @@ minutes, then an ensō with the rest's minutes, or an ensō and a key for a
 rest a parent ends; the door's *Now* line draws it the same way, a span's
 budgets under its hours, each with what is left of it or when its rest ends.
 
-The sections edit a draft. *Apply now* checks it by its own text (it must
-render and parse back, `PolicyText.problem`, so the editor and a pasted
-text meet one parser), stores it and applies the hold; a changed day plan
+Every change holds as it is made, with no draft and no *Apply*: a tap, a
+switch, a dialog's *Done*, a slider let go (the volume, whose steps would
+otherwise each apply the hold), and on the start page and the policy's text
+their own *Use* button. Each is checked by its own text (it must render and
+parse back, `PolicyText.problem`, so the editor and a pasted text meet one
+parser), stored and applied to the hold; a change the parser refuses is not
+stored, and the section says why at its top. The editor makes no change that is
+not whole on its own: *Add a plan* opens the dialog of its first span and adds
+the plan with it, on the weekdays no plan holds; a plan's only span has no ✕,
+the plan itself is removed instead. A changed day plan
 takes effect at once on where the day stands: the use counted so far, the
 minutes used and a rest under way in the span of this moment are measured by
 the new budgets as at a seam (§4.7, `Policy.takeOver`), so a budget lowered
 below what was used starts its rest, one raised during a rest opens its doors
 with what is left, and a shortened rest ends at its start plus the new length.
 A span moved off the present moment, or a budget no longer counting the doors
-it counted, starts whole. Leaving the door with a draft not applied asks whether to apply
-it, drop it or keep editing; the door closing by itself drops it. Closes to the home by itself after two
+it counted, starts whole. Closes to the home by itself after two
 minutes without a touch, and as soon as Shinkan leaves the screen, so a
 door left open is never found open by the child.
 

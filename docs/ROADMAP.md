@@ -78,6 +78,7 @@ order. Numbers are identifiers and do not change when the order does.
 | 15 | The hold taken on the device itself, through Wireless debugging | done 2026-11-07 on the emulator; a real device unrun |
 | 16 | Games: the third door, each game played alone and pinned, budgets inside budgets | done 2026-11-30 on the emulator; fixes 2026-12-01 on the owner's tablet |
 | 17 | Time given now: any doors opened at once, each for its own minutes by the clock, on top of the plan | done 2026-12-08 on the emulator |
+| 18 | The parent door in three tabs, every change applied as it is made | done 2026-12-08 on the emulator |
 | A1 | Lock task features tuned on real devices: notifications, power dialog, keyguard [§4.1] | |
 | A2 | The icon drawn: the crest by default; the gate, the drawn gate and the seal 関 chosen on the parent door [§8.5] | done 2026-11-01 |
 | A3 | Translations: Russian, written here by `docs/russian.md` | done 2026-11-04: the whole interface, the parser's errors, the listing and the README, checked by `tools/check_strings.py` and on the emulator. No Weblate (owner, 2026-11-04) |
@@ -1430,11 +1431,42 @@ minutes from the rest page's *Parent*, lock task `NONE` and the launcher in fron
 at the grant's end the rest page in front and `LOCKED` again, the rest's end
 unchanged. The parent door and the dialog in Russian at phone width.
 
+### 18. The parent door in tabs, changes applied at once [§8.2]
+
+**Builds.** The owner, 2026-12-08: the door's first part bloated, the order of
+its sections random, tabs to sort it; the separate *Apply* makes no sense, since
+a setting not to be changed is simply not touched.
+
+**As built.** `ParentPage`: the title with *Close*, then *Now*, *Rules* and
+*Device* (`PrimaryTabRow`, *Now* on each opening). *Now* holds the battery and
+the plan now with its buttons, no longer the held line or the form's sentence;
+*Rules* the day plans, games, closed apps (open device only), block list,
+segments, start page and volume; *Device* the form, restrictions, theme, text,
+icon and *Release*. The draft, *Apply now*, *Discard* and the dialog on leaving
+are gone: one `commit` checks a change by its text, stores it, carries the plan
+state across a plan change (`takeOver`) and applies the hold; a refusal is shown
+at the section's top. The volume slider applies when let go; *Add a plan* opens
+its first span's dialog; a plan's only span has no ✕. Twelve strings of the
+draft gone, the three tabs' names added in both languages.
+
+**Proved.** On `shinkan-test`, closed device: the three tabs; the browser's
+ceiling switched on stored `volume browser 50` at the tap, the slider dragged
+stored `volume browser 80` once, at its release; Saturday taken off the plan
+and a new plan added through its span dialog stored `plan sat` with `08:00-12:00
+browser player` at once; the form set to open made the launcher the home with
+lock task `NONE`, set back to closed made Shinkan the home, `LOCKED`, the parent
+left on the Form page both times. `store` then the screen off and on applied the
+new policy (`next change at 22:00`). The tabs in Russian at phone width.
+
 ## Open
 
 Nothing waits for the owner.
 
 ## Decided
+
+- 2026-12-08: the parent door in three tabs, *Now*, *Rules* and *Device*, and
+  no *Apply now*: every change holds as it is made, at the owner's word (SPEC
+  §8.2, block 18).
 
 - 2026-12-08: *Give time now* on the parent door, at the owner's word: any doors
   opened at once, each for its own minutes on the wall clock, on top of the plan,

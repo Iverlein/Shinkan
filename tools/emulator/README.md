@@ -68,8 +68,10 @@ end. Build the APK first: `./gradlew :app:assembleDebug`.
   read a store written behind its back, `store` writes the file first and
   then kills the process from its own uid (`run-as … kill`).
 - **`store` does not apply the hold.** It restarts the app, which reads the
-  new policy, but the suspensions and the home stay as they were until
-  *Apply now* on the door. `ReapplyReceiver` is not exported, so `am
+  new policy, but the suspensions and the home stay as they were until the
+  hold is applied again: the screen coming on does it, `adb shell input
+  keyevent SLEEP`, then `WAKEUP`. The parent door has no *Apply now*; a change
+  there applies as it is made. `ReapplyReceiver` is not exported, so `am
   broadcast` to it reaches nothing and still says `result=0`.
 - **Setting the PIN applies the hold**: lock task, the restrictions, the
   suspensions and the filter with lockdown. The beta skips

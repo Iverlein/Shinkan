@@ -347,7 +347,8 @@ object PolicyText {
     /**
      * The plan state as the app stores it (SPEC §4.7), one line of `key=value`:
      * `day=2026-11-02 span=1 b0=600 b1=3600,2026-11-02T12:00`, and `b1=3600,parent`
-     * for a rest a parent ends. Nothing but these is kept.
+     * for a rest a parent ends; `g-player=2026-11-02T17:30` for time a parent gave a
+     * door (§4.9), until that moment. Nothing but these is kept.
      */
     fun renderState(state: PlanState): String = buildList {
         state.day?.let { add("day=$it") }
@@ -356,6 +357,7 @@ object PolicyText {
             val rest = if (use.restParent) ",parent" else use.restEnd?.let { ",$it" }.orEmpty()
             add("b$i=${use.spent}$rest")
         }
+        state.grants.toSortedMap().forEach { (door, until) -> add("g-${door.name.lowercase()}=$until") }
     }.joinToString(" ")
 
     /** The stored plan state; what cannot be read is a fresh state, which the plan then carries to now. Before 1.1 the span was `stage`. */
@@ -372,6 +374,9 @@ object PolicyText {
                         end.takeIf { it.isNotEmpty() && it != "parent" }?.let(LocalDateTime::parse),
                         end == "parent",
                     )
+                },
+                grants = fields.filterKeys { it.startsWith("g-") }.entries.associate { (key, value) ->
+                    Door.valueOf(key.removePrefix("g-").uppercase()) to LocalDateTime.parse(value)
                 },
             )
         } catch (e: Exception) {

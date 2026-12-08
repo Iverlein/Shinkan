@@ -49,8 +49,9 @@ data class Policy(
     fun openAt(now: LocalDateTime, state: PlanState = PlanState()): Set<Door> {
         if (plans.isEmpty()) return Door.entries.toSet()
         val s = resolve(now, state)
-        val span = spanAt(now, s) ?: return emptySet()
-        return span.doors - stopped(span, s).flatMap { it.doors }.toSet()
+        // A door the parent gave time to is open whatever the plan says (SPEC §4.9).
+        val span = spanAt(now, s) ?: return s.grants.keys
+        return span.doors - stopped(span, s).flatMap { it.doors }.toSet() + s.grants.keys
     }
 
     /**
@@ -62,20 +63,27 @@ data class Policy(
         if (pkg !in games || Door.GAMES !in doorsAt(now, state)) return false
         if (plans.isEmpty()) return true
         val s = resolve(now, state)
+        // Time given to the Games door opens every game behind it, past their own budgets (SPEC §4.9).
+        if (Door.GAMES in s.grants) return true
         val span = spanAt(now, s) ?: return true
         return stopped(span, s).none { pkg in it.games }
     }
 
     /**
-     * [state] carried to [now] by the clock alone (SPEC §4.7): the plan day that
+     * [state] carried to [now] by the clock alone (SPEC §4.7, §4.9): the plan day that
      * holds [now], the span under way or else the next one, a later span taking
      * over at its start, and of the running span's budgets what still holds: a
-     * rest past its end fills its budget again. A span that starts where the one
+     * rest past its end fills its budget again, and a grant past its end is gone.
+     * A span that starts where the one
      * before it ends, or earlier, takes over that one's use at the seam ([carry]);
      * a gap between spans, or a new plan day, leaves all of it behind. Use is
      * never counted here; that is [count].
      */
-    fun resolve(now: LocalDateTime, state: PlanState): PlanState {
+    fun resolve(now: LocalDateTime, state: PlanState): PlanState =
+        resolvePlan(now, state).copy(grants = state.grants.filterValues { it > now })
+
+    /** [resolve] for the plan alone: the grants are the caller's to carry. */
+    private fun resolvePlan(now: LocalDateTime, state: PlanState): PlanState {
         val day = currentDay(now) ?: return PlanState()
         val plan = planFor(day)!!
         val times = plan.spanTimes(day)
@@ -100,9 +108,12 @@ data class Policy(
      * [old] carried over (SPEC §8.2): the budgets of the span now under way take
      * the use of the old span's budgets that counted the same doors, measured by
      * the new minutes and rests ([carry]). A span that no longer holds [now], or
-     * another plan day, starts afresh.
+     * another plan day, starts afresh. The grants running stay (§4.9).
      */
-    fun takeOver(old: Policy, now: LocalDateTime, state: PlanState): PlanState {
+    fun takeOver(old: Policy, now: LocalDateTime, state: PlanState): PlanState =
+        takeOverPlan(old, now, state).copy(grants = state.grants.filterValues { it > now })
+
+    private fun takeOverPlan(old: Policy, now: LocalDateTime, state: PlanState): PlanState {
         val fresh = resolve(now, PlanState())
         val before = old.resolve(now, state)
         if (before.day == null || before.day != fresh.day) return fresh
@@ -144,11 +155,16 @@ data class Policy(
         }
     }
 
-    /** [seconds] of [inUse] ending at [now], all of them in the span of [now], added to each budget that counts it. */
-    private fun countIn(now: LocalDateTime, state: PlanState, inUse: InUse, seconds: Long): PlanState {
+    /** [seconds] of [use] ending at [now], all of them in the span of [now], added to each budget that counts what of it no grant covers. */
+    private fun countIn(now: LocalDateTime, state: PlanState, use: InUse, seconds: Long): PlanState {
         val s = resolve(now, state)
         val span = spanAt(now, s) ?: return s
         if (seconds <= 0) return s
+        // Time given by a parent is on top of the plan: no budget counts it (SPEC §4.9). Seconds
+        // ending at a grant's end were inside it, so a grant ending at [now] still covers them.
+        val granted = state.grants.filterValues { it >= now }.keys
+        val inUse = InUse(use.doors - granted, use.game.takeUnless { Door.GAMES in granted })
+        if (inUse.doors.isEmpty() && inUse.game == null) return s
         var uses = s.uses
         span.budgets.forEachIndexed { i, budget ->
             if (!budget.counts(inUse)) return@forEachIndexed
@@ -173,6 +189,41 @@ data class Policy(
      * a budget used up with no rest opens its doors.
      */
     fun resetUse(now: LocalDateTime, state: PlanState): PlanState = resolve(now, state).copy(uses = emptyMap())
+
+    /**
+     * The parent's *Give time* (SPEC §4.9): each door of [minutes] open from [now] for
+     * its minutes on the wall clock, whatever the plan says, a grant already running
+     * replaced. The plan's budgets do not count that time.
+     */
+    fun grant(now: LocalDateTime, state: PlanState, minutes: Map<Door, Int>): PlanState {
+        require(minutes.values.all { it > 0 }) { "a grant of no minutes" }
+        val s = resolve(now, state)
+        return s.copy(grants = s.grants + minutes.mapValues { (_, m) -> now.plusMinutes(m.toLong()) })
+    }
+
+    /** The grant of [door] ended at [now] by a parent: the plan holds the door again (SPEC §4.9). */
+    fun endGrant(now: LocalDateTime, state: PlanState, door: Door): PlanState =
+        resolve(now, state).let { it.copy(grants = it.grants - door) }
+
+    /** Until when [door] is open by a parent's grant at [now], or null when no grant runs for it (SPEC §4.9). */
+    fun grantedUntil(door: Door, now: LocalDateTime, state: PlanState): LocalDateTime? = resolve(now, state).grants[door]
+
+    /**
+     * The doors a parent may give time to on this form (SPEC §4.9): on the open device
+     * the whole screen first, then the browser, the player, and the Games door while
+     * there are games. None without a plan, which shuts nothing.
+     */
+    val grantable: List<Door>
+        get() = if (plans.isEmpty()) {
+            emptyList()
+        } else {
+            listOfNotNull(
+                Door.DEVICE.takeIf { mode == Mode.OPEN },
+                Door.BROWSER,
+                Door.PLAYER,
+                Door.GAMES.takeIf { games.isNotEmpty() },
+            )
+        }
 
     /** The budgets of the span under way at [now], each as it stands (SPEC §4.7). */
     fun budgets(now: LocalDateTime, state: PlanState): List<BudgetNow> {
@@ -220,8 +271,8 @@ data class Policy(
      * The next moment after [now] at which [openAt] or [closedPackagesAt] can
      * change, or null when nothing is timed: the next span's start or the
      * current one's end, a rest's end, [now] plus each running budget's
-     * remainder, the end of the plan day or the start of the next, and on the
-     * open device the closed apps' window edges (SPEC §4.2).
+     * remainder, the end of the plan day or the start of the next, a grant's
+     * end, and on the open device the closed apps' window edges (SPEC §4.2).
      */
     fun nextChange(now: LocalDateTime, state: PlanState = PlanState()): LocalDateTime? =
         nextChange(now, state, withBudget = true)
@@ -231,6 +282,7 @@ data class Policy(
         if (mode == Mode.OPEN) windows.filter { it.pkg in closed }.forEach { edges += it.edgesAfter(now) }
         if (plans.isNotEmpty()) {
             val s = resolve(now, state)
+            edges += s.grants.values
             val day = s.day
             if (day != null) {
                 planFor(day)!!.spanTimes(day).forEachIndexed { i, t ->
@@ -282,14 +334,17 @@ data class Policy(
      * The doors usable at [now]: on the closed device those the plan opens; on the
      * open device, whose plan speaks of the whole screen, the browser, the player and
      * the games when there are any, but in the screen's rest or with its budget used
-     * up, which cover everything, less a door whose own budget is stopped (SPEC §4.1, §4.7).
+     * up, which cover everything, less a door whose own budget is stopped and no
+     * grant opens (SPEC §4.1, §4.7, §4.9).
      */
     fun doorsAt(now: LocalDateTime, state: PlanState = PlanState()): Set<Door> = when (mode) {
         Mode.CLOSED -> openAt(now, state)
         Mode.OPEN -> {
             val s = resolve(now, state)
+            val doors = setOf(Door.BROWSER, Door.PLAYER) + listOfNotNull(Door.GAMES.takeIf { games.isNotEmpty() })
+            // A door's own grant lifts its own budgets, not the whole screen's: that is the grant of DEVICE (SPEC §4.9).
             if (deviceRestingAt(now, s) || depletedAt(now, s)) emptySet()
-            else (setOf(Door.BROWSER, Door.PLAYER) + listOfNotNull(Door.GAMES.takeIf { games.isNotEmpty() })) - (spanAt(now, s)?.let { span -> stopped(span, s).flatMap { it.doors }.toSet() } ?: emptySet())
+            else doors - (spanAt(now, s)?.let { span -> stopped(span, s).flatMap { it.doors }.toSet() } ?: emptySet()) + (s.grants.keys intersect doors)
         }
     }
 
@@ -297,6 +352,7 @@ data class Policy(
     fun deviceRestingAt(now: LocalDateTime, state: PlanState = PlanState()): Boolean {
         if (mode != Mode.OPEN) return false
         val s = resolve(now, state)
+        if (Door.DEVICE in s.grants) return false
         val span = spanAt(now, s) ?: return false
         return span.budgets.withIndex().any { (i, b) -> Door.DEVICE in b.doors && s.uses[i]?.resting == true }
     }
@@ -306,7 +362,8 @@ data class Policy(
      * its apps are greyed to the span's end, the screen not pinned (SPEC §4.7).
      */
     fun depletedAt(now: LocalDateTime, state: PlanState = PlanState()): Boolean =
-        mode == Mode.OPEN && budgets(now, state).any { Door.DEVICE in it.budget.doors && it.depleted }
+        mode == Mode.OPEN && Door.DEVICE !in resolve(now, state).grants &&
+            budgets(now, state).any { Door.DEVICE in it.budget.doors && it.depleted }
 
     /**
      * Whether Shinkan holds the screen in lock task at [now]: always on the closed
@@ -588,12 +645,14 @@ sealed interface Rest {
  * Where the plan stands, as the app keeps it in device-protected storage
  * (SPEC §4.7): the plan [day], the index of the [span] under way or next, and in
  * [uses] the seconds spent of each of its budgets touched and their rests, by
- * index. Nothing else is kept (§2.5).
+ * index; in [grants] each door a parent gave time to, with the moment that time
+ * ends (§4.9). Nothing else is kept (§2.5).
  */
 data class PlanState(
     val day: LocalDate? = null,
     val span: Int = 0,
     val uses: Map<Int, Use> = emptyMap(),
+    val grants: Map<Door, LocalDateTime> = emptyMap(),
 ) {
     val resting: Boolean get() = uses.values.any { it.resting }
 }

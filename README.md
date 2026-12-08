@@ -40,6 +40,8 @@ Shinkan is made the **device owner** once, on a freshly set-up device, by one
   ceiling of its own (with Shinkan's accessibility service on, the volume keys
   in a game show Shinkan's bar and never pass the ceiling), and Back, volume down held for two seconds (with that service on), or Home on the closed device returns to Shinkan. A budget can count all games, one game, or both inside a larger
   one: 45 minutes in all, of which 20 of games, of which 10 of one game;
+- **time given now**: the parent opens any doors at once, each for its own
+  minutes by the clock, whatever the plan says and without spending its budgets;
 - the parent opens the settings with a PIN that exists only on the device,
   sees the battery there, and can release the device at any time.
 

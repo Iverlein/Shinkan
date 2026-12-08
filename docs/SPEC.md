@@ -444,7 +444,8 @@ the keyguard, not over it as the closed home does: the lock screen keeps its
 emergency call.
 
 Nothing is logged (§2.5): what is kept is the current span, the seconds
-spent of each of its budgets and their rests' ends, in device-protected
+spent of each of its budgets and their rests' ends, and the end of the time a
+parent gave each door (§4.9), in device-protected
 storage so a reboot neither resets nor extends them; the clock is protected by
 `no_config_date_time`. `Policy.openAt` gives what is open now and
 `Policy.nextChange` the next edge, by clock or by a budget's remainder;
@@ -539,6 +540,34 @@ for as long as the session runs.
 What a game shows is its own; its traffic is the filter's (§5): ad networks are
 blocked by host through the built-in list (§6.5), and a host the list lacks is
 blocked by the parent as a site (§6.1). Block 16.
+
+### 4.9 Time given now
+
+The parent may open doors at once for a while, outside the plan: *Give time
+now* on the parent door (§8.2) lists the doors this form's plan can shut, on the
+open device *This device* first, then the browser, the player and the Games door
+while there are games (`Policy.grantable`), each checked on its own with its own
+minutes, so "the browser 10 minutes and YouTube 40" is one tap. Each door so
+given is open from that moment until its minutes have passed on the wall clock,
+screen on or off, whatever the plan says: outside every span, in a rest, with its
+budget used up (`Policy.grant`). The time is on top of the plan: no budget counts
+it, a rest under way runs on by the clock, and when the time ends the door is the
+plan's again, open, resting or shut as the plan then stands. Time given again to
+a door replaces what was left of it; *End* takes it back at once
+(`Policy.endGrant`). Time given the Games door opens every game behind it, past
+the games' own budgets, and counts none of them.
+
+On the open device a door's time lifts that door's own budgets only; the screen's
+rest and its budget used up cover every door, and only time given *This device*
+lifts them: the rest page steps back unpinned, the apps are resumed, and its use
+is not counted. When that time ends during the rest, the rest page takes the
+screen again.
+
+The time given is kept with the plan's state (§4.7) as each door's end and nothing
+else, and its end is an edge of the plan (`Policy.nextChange`): the hold is applied
+again then and a door page in front gives way to the home. A grant across midnight
+outlives its plan day; a plan edited meanwhile keeps it (`Policy.takeOver`). Without
+a plan nothing is shut, and nothing is offered. Block 17.
 
 ## 5. The filter
 
@@ -928,7 +957,8 @@ and *YouTube*, side by side in landscape and one above the other in
 portrait; a door the plan has closed is greyed and says when it opens next
 by the clock alone (`Policy.nextOpening`: "Opens at 16:00" today, "Opens
 Tue 06:00" on another day, "Closed" when not within a week), an open one
-with a budget shows what is left of it. During a rest the doors of the
+with a budget shows what is left of it, and one a parent gave time to says until
+when, *Open until 17:30*, in place of its budget or its rest (§4.9). During a rest the doors of the
 spent budget are greyed, the span's other doors staying open, and carry, in place of their mark, a small ensō
 in vermilion in its current state, closing as the rest passes, with the
 minutes left under the name; for a rest a parent ends the ring is whole
@@ -960,7 +990,9 @@ while the door is open); the form (§4.1); the policy as a list
 their windows and the device ceiling on the open device, restrictions); the
 block list (sites, creators, the built-in categories of §6.5, the segment
 categories of §7.5); the day plan with its current span, what is left of
-it, *Open now* during a rest and *Reset the counters* (§4.7); the icon (§8.5);
+it, *Open now* during a rest and *Reset the counters* (§4.7), the time a parent
+gave each door with its end and *End*, beside the budgets, and *Give time now*
+in the same row as the two (§4.9); the icon (§8.5);
 the theme (§8.6); *Apply now*; *Release this device*.
 
 *Reset the counters* stands under the current span once anything of it is

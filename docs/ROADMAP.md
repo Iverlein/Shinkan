@@ -77,6 +77,7 @@ order. Numbers are identifiers and do not change when the order does.
 | 14 | The battery on the parent door | done 2026-11-07 |
 | 15 | The hold taken on the device itself, through Wireless debugging | done 2026-11-07 on the emulator; a real device unrun |
 | 16 | Games: the third door, each game played alone and pinned, budgets inside budgets | done 2026-11-30 on the emulator; fixes 2026-12-01 on the owner's tablet |
+| 17 | Time given now: any doors opened at once, each for its own minutes by the clock, on top of the plan | done 2026-12-08 on the emulator |
 | A1 | Lock task features tuned on real devices: notifications, power dialog, keyguard [§4.1] | |
 | A2 | The icon drawn: the crest by default; the gate, the drawn gate and the seal 関 chosen on the parent door [§8.5] | done 2026-11-01 |
 | A3 | Translations: Russian, written here by `docs/russian.md` | done 2026-11-04: the whole interface, the parser's errors, the listing and the README, checked by `tools/check_strings.py` and on the emulator. No Weblate (owner, 2026-11-04) |
@@ -1392,11 +1393,52 @@ apps' own icons; a budget of LogicLike alone, 10 minutes, added in the dialog
 and applied, stored as `00:00-23:59 device 30 games 20 com.logicappkids 10`.
 The Games page in Russian at phone width.
 
+### 17. Time given now [§4.9, §8.1, §8.2]
+
+**Builds.** The owner, 2026-12-08: the parent adds a one-time budget that starts
+at once and lasts a set time, for any combination of doors, each separately. The
+same day the owner settled the two open points: the time is the wall clock's,
+not minutes of use, and it is on top of the plan, which neither counts it nor
+stops its own rests.
+
+**As built.** `core`: `PlanState.grants`, a door and the end of its time, kept by
+`resolve` while it runs and by `takeOver` across an edit; `Policy.grant`,
+`endGrant`, `grantedUntil`, `grantable`; `openAt`, `doorsAt`, `gameOpenAt`,
+`deviceRestingAt` and `depletedAt` read the grants; `countIn` drops the doors
+granted from the use, the seconds that end at a grant's end still inside it; a
+grant's end is in `nextChange`, so `count` splits use there. Stored as
+`g-player=2026-12-08T19:55:45` in the state line. `app`: on the parent door the
+grants under the budgets with *End*, *Give time now* in the row of *Open now* and
+*Reset the counters*, a dialog of the `grantable` doors, each a check and its
+minutes (1 to 1440); *Open until* on a door of the home and on a game.
+
+**Proved.** `GrantTest`: a door opened outside every span and shut at its end;
+each door its own minutes; a rest running on under a grant; granted time not
+counted, and counted again from its end, a report across the end split there; one
+door's grant leaving the others counted; *End*; a grant replaced; one across
+midnight; the Games door's grant past a game's own budget, counting nothing; on
+the open device the screen's grant unpinning its rest and lifting a budget used
+up, a door's grant not; the state's text and an edit carrying the grants. On
+`shinkan-test`, closed device with a plan outside the hour: the browser 1 minute
+and YouTube 3 given in one dialog, both doors *Open until*, the browser shut on
+time and its grant gone from the state while YouTube stayed open, the YouTube page
+giving way to the home at its end (the edge at 19:55:46, the state clean). A
+rest of `player 1 rest 30` with YouTube given 15 minutes: the door *Open until
+8:21 PM*, the rest *until 8:35 PM* beside it on the parent door. Open device,
+`device 1 rest 30`: the rest page pinned (`LOCKED`); *This device* given 2
+minutes from the rest page's *Parent*, lock task `NONE` and the launcher in front;
+at the grant's end the rest page in front and `LOCKED` again, the rest's end
+unchanged. The parent door and the dialog in Russian at phone width.
+
 ## Open
 
 Nothing waits for the owner.
 
 ## Decided
+
+- 2026-12-08: *Give time now* on the parent door, at the owner's word: any doors
+  opened at once, each for its own minutes on the wall clock, on top of the plan,
+  which does not count that time and keeps its rests running (SPEC §4.9, block 17).
 
 - 2026-11-19: *All restrictions* on the restrictions page, at the owner's word:
   one switch over the list, on while any restriction is in force, with the count;

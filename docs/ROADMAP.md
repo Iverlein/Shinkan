@@ -624,6 +624,30 @@ no 403, and switches to 720p in place; a video made for kids opens at
 360p, the only height offered. The iOS client's streams were tried first
 and stopped with 403 after 1 to 9 MB (no proof-of-origin token).
 
+**The stalls**, reported by the owner on 2026-12-08: a video played a
+second or two and stopped, and the play button gave two seconds more;
+at other times the platform "did not answer". Measured from the host
+with the emulator's own addresses: a visionOS stream asked for with no
+end (`bytes=0-`, all Media3 sends) came at about 1.8 to 2 times its
+average bitrate (567 KB/s for a 2.3 Mbit/s 1080p60, 2.9 MB/s for a
+13 Mbit/s 2160p60), whatever the range's start or the user agent, while
+ranges of 1 to 10 MiB came at 3 to 21 MB/s; once, a second request with
+no end beside the emulator's own got nothing in 15 s. On the emulator one
+video in six stalled 2.9 s after it began. And when the extractor's
+visionOS request fails it says nothing and offers the iOS and Android
+streams, which stop with 403 within the first megabytes. `core/`:
+`Ranges` with `RangesTest`; `app/`: `RangedDataSource` (10 MiB at a
+time), `Media.streams` (a picture alone or a sound only from visionOS),
+`Extractor.streamInfo` (one more try), the recovery and the buffering
+wheel in `PlayerPage`. Checked on the emulator, 2026-12-08: the ranges
+follow each other (0, 4.0, 14.5, 25.0, 35.5 MB …), the first 3.2 MB in
+0.7 s where 0.5 MB had taken 1.1 s, the buffer holds 50 s ahead, and
+2160p loads at about 9 MB/s; with the line taken away 70 s (`svc wifi
+disable`, `svc data disable`) the player prepared again three times, a
+second apart, then said the platform did not answer, and with the line
+back the play button played on and the words went. The 403 of an expired
+address (the streams asked for anew) was not brought about.
+
 ### 6e. The player's modes, screens and history [§7.1.1]
 
 Asked by the owner on 2026-11-02: a block list and an allow list of

@@ -810,10 +810,25 @@ screen's shorter side, never below 1080p; a quality button beside the
 uploader lists the heights on offer, marks the one playing, and switches
 from the same position. The heights above 360p come from the extractor's
 visionOS client: its addresses are served to the end without a
-proof-of-origin token, fetched with that client's user agent and always
-with a range, without which the platform cuts the answer short. The iOS
+proof-of-origin token, fetched with that client's user agent. The iOS
 and Android clients' separate streams stop with 403 after the first
-megabytes without such a token, so they are not used. The platform gives
+megabytes without such a token, a second or two of 1080p, so a picture
+alone or a sound is taken only from the visionOS client; when its request
+fails, the extractor goes on without it, and the video plays in the
+streams that carry their own sound (2026-12-08). Every stream is asked for
+in ranges of 10 MiB, each opened as the last is read out
+(`core/.../net/Ranges`, `RangedDataSource`): the platform cuts short a
+request with no range and paces one with no end at about twice the
+stream's bitrate, too little to keep up through a dense part or to refill
+after a seek, while a bounded range comes at the line's speed (2026-12-08;
+the pacing played a second or two, then waited). A stream that fails to
+load is prepared again from the same position after a second; a refused
+answer (the addresses expire after some hours) has the video's streams
+asked for anew; after three failures within half a minute of the video
+the page says the platform did not answer and the play button tries
+again. A wait for the stream shows the buffering wheel. A video's details
+are asked for once more when the first answer fails for any reason but
+the video's own (private, removed, restricted). The platform gives
 videos made for kids to none of the clients that need no token: those play
 in the one 360p stream with sound, and the button offers only that
 (2026-11-02). When the device's decoder

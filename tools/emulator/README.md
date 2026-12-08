@@ -107,6 +107,14 @@ end. Build the APK first: `./gradlew :app:assembleDebug`.
 - **Video on the emulator.** Its H.264 decoder (`c2.goldfish.h264.decoder`)
   fails mid-stream; the player then prepares again with Android's software
   decoders by itself (since 1.0.1).
+- **A slow or broken line for the player.** The console's `network speed`
+  is accepted and shown by `network status` but slows nothing: the player
+  still buffers at the host's speed. To take the line away, `adb shell svc
+  wifi disable` and `svc data disable` (adb stays, it does not go over the
+  guest's network); `enable` brings it back. Media3's
+  `androidx.media3.exoplayer.util.EventLogger`, added to the player in a
+  debug build for the session, logs every state and error under
+  `EventLogger`.
 - **The release check** (`ROADMAP` 10): on a wiped device, `adb shell
   settings put secure stylus_handwriting_enabled 0` before the hold, or
   the keyboard takes the console's taps for a stylus; then the PIN, the

@@ -135,7 +135,6 @@
     <string name="edit_done">Готово</string>
     <string name="edit_cancel">Отмена</string>
 
-    <string name="section_form">Режим</string>
     <string name="section_plans">Распорядок дня</string>
     <string name="section_apps">Закрытые приложения</string>
     <string name="section_games">Игры</string>
@@ -146,8 +145,6 @@
     <string name="section_theme">Тема</string>
     <string name="section_text">Правила текстом</string>
 
-    <string name="summary_form_closed">Закрытое устройство</string>
-    <string name="summary_form_open">Открытое устройство</string>
     <string name="summary_plans_none">Нет: двери открыты в\u00A0любое время</string>
     <plurals name="summary_plans">
         <item quantity="one">%1$d\u00A0распорядок</item>

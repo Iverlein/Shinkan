@@ -1,5 +1,27 @@
 package shinkan.app.ui.parent
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,25 +64,74 @@ import shinkan.core.PolicyText
 import shinkan.core.Restriction
 import kotlin.math.roundToInt
 
-/** The form of the hold (SPEC §4.1): the closed device or the open device. */
+/**
+ * The form of the hold (SPEC §4.1) as one wide switch at the top of the parent door:
+ * the closed device on the left, the open device on the right, the vermilion thumb
+ * sliding under the one in force and what that form means beneath it. A tap on
+ * the other half applies it at once, as every change of the door does (SPEC §8.2).
+ */
 @Composable
-fun FormPage(policy: Policy, onChange: (Policy) -> Unit) {
-    listOf(
-        Triple(Mode.CLOSED, R.string.form_closed, R.string.form_closed_body),
-        Triple(Mode.OPEN, R.string.form_open, R.string.form_open_body),
-    ).forEach { (mode, title, body) ->
-        Row(
+fun FormSwitch(policy: Policy, onChange: (Policy) -> Unit) {
+    val forms = listOf(Mode.CLOSED to R.string.form_closed, Mode.OPEN to R.string.form_open)
+    val shape = RoundedCornerShape(36.dp)
+    val colors = MaterialTheme.colorScheme
+    val place by animateFloatAsState(
+        targetValue = if (policy.mode == Mode.CLOSED) 0f else 1f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "form",
+    )
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .clip(shape)
+            .background(colors.surfaceVariant)
+            .border(1.dp, colors.outlineVariant, shape)
+            .padding(5.dp),
+    ) {
+        val half = maxWidth / 2
+        Box(
             Modifier
-                .fillMaxWidth()
-                .selectable(policy.mode == mode, role = Role.RadioButton) { onChange(policy.copy(mode = mode)) }
-                .padding(vertical = 8.dp),
-        ) {
-            RadioButton(selected = policy.mode == mode, onClick = null, modifier = Modifier.padding(end = 12.dp))
-            Column {
-                Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(body), style = MaterialTheme.typography.bodyMedium)
+                .offset(x = half * place)
+                .width(half)
+                .fillMaxHeight()
+                .shadow(3.dp, shape)
+                .clip(shape)
+                .background(colors.primary),
+        )
+        Row(Modifier.fillMaxSize().selectableGroup()) {
+            forms.forEach { (mode, label) ->
+                val selected = policy.mode == mode
+                val ink by animateColorAsState(if (selected) colors.onPrimary else colors.onSurfaceVariant, label = "ink")
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(shape)
+                        .selectable(selected, role = Role.RadioButton) { if (!selected) onChange(policy.copy(mode = mode)) }
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(label),
+                        color = ink,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                    )
+                }
             }
         }
+    }
+    Spacer(Modifier.height(8.dp))
+    AnimatedContent(policy.mode, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "form body") { mode ->
+        Text(
+            stringResource(if (mode == Mode.CLOSED) R.string.form_closed_body else R.string.form_open_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        )
     }
 }
 

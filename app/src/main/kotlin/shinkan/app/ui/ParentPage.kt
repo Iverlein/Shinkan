@@ -58,7 +58,7 @@ import shinkan.app.ui.parent.SegmentsPage
 import shinkan.app.ui.parent.problem
 import shinkan.app.ui.parent.segmentsSummary
 import shinkan.app.ui.parent.blocklistSummary
-import shinkan.app.ui.parent.FormPage
+import shinkan.app.ui.parent.FormSwitch
 import shinkan.app.ui.parent.GamesListPage
 import shinkan.app.ui.parent.GrantDialog
 import shinkan.app.ui.parent.GrantLines
@@ -94,7 +94,6 @@ private enum class Section(val title: Int, val tab: DoorTab) {
     SEGMENTS(R.string.section_segments, DoorTab.RULES),
     BROWSER(R.string.section_browser, DoorTab.RULES),
     VOLUMES(R.string.section_volumes, DoorTab.RULES),
-    FORM(R.string.section_form, DoorTab.DEVICE),
     RESTRICTIONS(R.string.section_restrictions, DoorTab.DEVICE),
     THEME(R.string.section_theme, DoorTab.DEVICE),
     TEXT(R.string.section_text, DoorTab.DEVICE),
@@ -107,8 +106,9 @@ private enum class Section(val title: Int, val tab: DoorTab) {
 /**
  * The parent door (SPEC §8.2) in three tabs: *Now* (the battery, the day plan now
  * with its counters, the time given), *Rules* (what the child may use and when)
- * and *Device* (the form, the restrictions, the look, the policy as text,
- * *Release this device*); *Close* beside the title.
+ * and *Device* (the restrictions, the look, the policy as text, *Release this
+ * device*); *Close* beside the title, and the form's switch under it, above the
+ * tabs, so the closed or open device is the first thing the door shows.
  *
  * Every change holds at once: checked by its own text ([PolicyText.problem], so
  * the editor and a pasted text meet one parser), stored and applied to the hold.
@@ -178,7 +178,6 @@ fun ParentPage(
             Spacer(Modifier.height(16.dp))
             val edit: (Policy) -> Unit = { commit(it) }
             when (open) {
-                Section.FORM -> FormPage(stored, edit)
                 Section.PLANS -> PlansPage(stored, edit)
                 Section.APPS -> AppsPage(stored, hold, edit)
                 Section.GAMES -> GamesListPage(stored, hold, edit)
@@ -201,7 +200,9 @@ fun ParentPage(
             Text(stringResource(R.string.parent_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = onBack) { Text(stringResource(R.string.door_close)) }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
+        FormSwitch(stored) { commit(it) }
+        Spacer(Modifier.height(12.dp))
         PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = MaterialTheme.colorScheme.background) {
             DoorTab.entries.forEach { t ->
                 Tab(selected = t == tab, onClick = { tab = t }, text = { Text(stringResource(t.title)) })
@@ -257,7 +258,6 @@ fun ParentPage(
 /** One line under a section's name: what the policy holds there. */
 @Composable
 private fun summary(section: Section, policy: Policy, theme: ThemePin): String = when (section) {
-    Section.FORM -> stringResource(if (policy.mode == Mode.CLOSED) R.string.summary_form_closed else R.string.summary_form_open)
     Section.PLANS -> if (policy.plans.isEmpty()) {
         stringResource(R.string.summary_plans_none)
     } else {

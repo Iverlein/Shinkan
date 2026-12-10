@@ -79,6 +79,7 @@ order. Numbers are identifiers and do not change when the order does.
 | 16 | Games: the third door, each game played alone and pinned, budgets inside budgets | done 2026-11-30 on the emulator; fixes 2026-12-01 on the owner's tablet |
 | 17 | Time given now: any doors opened at once, each for its own minutes by the clock, on top of the plan | done 2026-12-08 on the emulator |
 | 18 | The parent door in three tabs, every change applied as it is made | done 2026-12-08 on the emulator |
+| 19 | The form as a wide switch at the top of the parent door | done 2026-12-10 on the emulator |
 | A1 | Lock task features tuned on real devices: notifications, power dialog, keyguard [§4.1] | |
 | A2 | The icon drawn: the crest by default; the gate, the drawn gate and the seal 関 chosen on the parent door [§8.5] | done 2026-11-01 |
 | A3 | Translations: Russian, written here by `docs/russian.md` | done 2026-11-04: the whole interface, the parser's errors, the listing and the README, checked by `tools/check_strings.py` and on the emulator. No Weblate (owner, 2026-11-04) |
@@ -1458,11 +1459,38 @@ lock task `NONE`, set back to closed made Shinkan the home, `LOCKED`, the parent
 left on the Form page both times. `store` then the screen off and on applied the
 new policy (`next change at 22:00`). The tabs in Russian at phone width.
 
+### 19. The form as a wide switch at the top of the parent door [§8.2, §4.1]
+
+**Builds.** The owner, 2026-12-10: the form is the device's biggest choice and
+sat on a page of its own at the end of the *Device* tab; it is wanted as one big
+switch at the very start of the door.
+
+**As built.** `FormSwitch` in `parent/Pages.kt` replaces `FormPage`: a pill the
+door's width, 72 dp high, on `surfaceVariant`, its two halves *The closed
+device* and *The open device* (each a `selectable` radio button, so `tap` finds
+them by text), a vermilion thumb under the form in force that slides there on a
+spring, its label in `onPrimary` and semi-bold, and the form's sentence under
+the pill, crossfading with it. `ParentPage` draws it between the title and the
+tabs, so it stands on every tab, and applies a tap through the door's one
+`commit`. The *Form* section is gone from *Device*, with its strings
+`section_form` and `summary_form_*` in both languages.
+
+**Proved.** On `shinkan-test`, provisioned with a PIN: the switch on the *Now*
+tab with the closed device in vermilion; *The open device* tapped made the
+launcher the home with lock task `NONE`, the thumb and the sentence moved;
+*The closed device* tapped made Shinkan the home, `LOCKED`. The *Device* tab
+holds restrictions, theme, text, icon and *Release*. In Russian at phone width
+each half wraps to two lines inside the pill.
+
 ## Open
 
 Nothing waits for the owner.
 
 ## Decided
+
+- 2026-12-10: the form as one wide switch at the top of the parent door, above
+  the tabs, at the owner's word; the *Form* page on *Device* gone (SPEC §8.2,
+  block 19).
 
 - 2026-12-08: the parent door in three tabs, *Now*, *Rules* and *Device*, and
   no *Apply now*: every change holds as it is made, at the owner's word (SPEC

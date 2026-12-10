@@ -982,8 +982,12 @@ small *Parent* link leads to §8.2.
 
 ### 8.2 Parent door
 
-PIN entry, then the door: its title with *Close* beside it, and three tabs,
-*Now* first each time the door opens.
+PIN entry, then the door: its title with *Close* beside it; under it the form
+(§4.1) as one wide switch, *The closed device* on the left and *The open device*
+on the right, a vermilion thumb sliding under the form in force and a line of
+what it means beneath, so the form is the first thing the door shows and is
+changed by one tap on the other half; then three tabs, *Now* first each time
+the door opens.
 
 - **Now**: the battery, a drawn cell filled to its level with the percent and
   whether it charges, vermilion at 15 % and under with no power in (`Battery`,
@@ -996,8 +1000,8 @@ PIN entry, then the door: its title with *Close* beside it, and three tabs,
   alone (§4.1); the block list (sites, creators, the built-in categories of
   §6.5); the video segments (§7.5); the browser's start page (§7.6); the
   volume ceilings (§4.6).
-- **Device**: the form (§4.1); the restrictions (§4.3); the theme (§8.6); the
-  policy as text (§4.4); the icon (§8.5); *Release this device* (§9.3).
+- **Device**: the restrictions (§4.3); the theme (§8.6); the policy as text
+  (§4.4); the icon (§8.5); *Release this device* (§9.3).
 
 The door says nothing of the hold itself: it opens only on a held device.
 
@@ -1011,7 +1015,7 @@ rest. The plan itself is not changed, and the next span starts as it would
 have. *Open now* is narrower: it ends the rests and fills their budgets alone,
 leaving what is used of the others.
 
-Each section is a page: the form (two choices); the
+Each section is a page: the
 day plans (a card per plan with its weekdays as chips, a weekday of another
 plan greyed, and its spans, each moved up or down, edited in a dialog or
 removed, with its budgets under it, added, edited and removed there, every
@@ -1037,8 +1041,8 @@ minutes, then an ensō with the rest's minutes, or an ensō and a key for a
 rest a parent ends; the door's *Now* line draws it the same way, a span's
 budgets under its hours, each with what is left of it or when its rest ends.
 
-Every change holds as it is made, with no draft and no *Apply*: a tap, a
-switch, a dialog's *Done*, a slider let go (the volume, whose steps would
+Every change holds as it is made, with no draft and no *Apply*: a tap (the
+form's switch among them), a switch, a dialog's *Done*, a slider let go (the volume, whose steps would
 otherwise each apply the hold), and on the start page and the policy's text
 their own *Use* button. Each is checked by its own text (it must render and
 parse back, `PolicyText.problem`, so the editor and a pasted text meet one

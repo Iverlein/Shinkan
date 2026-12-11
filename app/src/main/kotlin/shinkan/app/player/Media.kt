@@ -24,15 +24,17 @@ object Media {
     /**
      * The streams of [info] the player can fetch as files (SPEC §7.2): the progressive
      * ones with sound, the pictures alone, and the sound to join to those, AAC first.
-     * A picture alone or a sound comes only from the visionOS client: when its request
-     * fails the extractor goes on without it and offers the iOS and Android clients'
-     * streams in their place, which stop with 403 after the first megabytes, a second
-     * or two of 1080p.
+     * A picture alone or a sound comes only from the visionOS client or, for a video
+     * that client is refused, the iOS producer client ([Producer]): when the visionOS
+     * request fails the extractor goes on without it and offers the iOS and Android
+     * clients' streams in their place, which stop with 403 after the first megabytes,
+     * a second or two of 1080p.
      */
     fun streams(info: StreamInfo): Streams {
         fun fetchable(d: DeliveryMethod) = d == DeliveryMethod.PROGRESSIVE_HTTP
         fun separate(s: org.schabi.newpipe.extractor.stream.Stream) =
-            s.isUrl && fetchable(s.deliveryMethod) && YoutubeParsingHelper.isVisionOsStreamingUrl(s.content)
+            s.isUrl && fetchable(s.deliveryMethod) &&
+                (YoutubeParsingHelper.isVisionOsStreamingUrl(s.content) || Producer.isOwn(s.content))
         val videos = info.videoStreams.filter { it.isUrl && fetchable(it.deliveryMethod) } +
             info.videoOnlyStreams.filter(::separate)
         val options = videos.mapIndexed { i, v ->
@@ -54,16 +56,17 @@ object Media {
      * A media source for one stream address (SPEC §7.2). The pictures alone and the sound
      * come from the visionOS client, the one whose addresses the platform serves to the
      * end without a proof-of-origin token, and are fetched with that client's user agent
-     * (found 2026-11-02). Every stream is asked for in bounded ranges ([RangedDataSource]):
+     * (found 2026-11-02); a video made for kids, from the iOS producer client, with its own. Every stream is asked for in bounded ranges ([RangedDataSource]):
      * the platform paces a request without an end, or cuts it short (2026-11-02), and
      * serves a bounded range at the speed of the line (2026-12-08).
      */
     @OptIn(UnstableApi::class)
     fun source(url: String): MediaSource {
-        val agent = if (YoutubeParsingHelper.isVisionOsStreamingUrl(url)) {
-            YoutubeParsingHelper.getVisionOsUserAgent(NewPipe.getPreferredLocalization())
-        } else {
-            Extractor.OkDownloader.USER_AGENT
+        val agent = when {
+            YoutubeParsingHelper.isVisionOsStreamingUrl(url) ->
+                YoutubeParsingHelper.getVisionOsUserAgent(NewPipe.getPreferredLocalization())
+            Producer.isOwn(url) -> Producer.USER_AGENT
+            else -> Extractor.OkDownloader.USER_AGENT
         }
         val http = DefaultHttpDataSource.Factory().setUserAgent(agent)
         return ProgressiveMediaSource.Factory(RangedDataSource.Factory(http)).createMediaSource(MediaItem.fromUri(url))

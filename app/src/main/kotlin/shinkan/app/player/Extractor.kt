@@ -43,15 +43,20 @@ object Extractor {
      * A video's streams and details (SPEC §7.2), asked for once more when the first
      * answer fails for any reason but the video's own (private, removed, restricted):
      * the platform's answers to the extractor's several requests fail now and then.
+     * A video the visionOS client is refused (every one made for kids) gets the iOS
+     * producer client's streams instead ([Producer]).
      */
     fun streamInfo(url: String): StreamInfo = try {
-        StreamInfo.getInfo(ServiceList.YouTube, url)
+        info(url)
     } catch (e: ContentNotAvailableException) {
         throw e
     } catch (e: Exception) {
         if (io.github.iverlein.shinkan.BuildConfig.DEBUG) android.util.Log.w("Player", "info failed once: $e")
-        StreamInfo.getInfo(ServiceList.YouTube, url)
+        info(url)
     }
+
+    private fun info(url: String): StreamInfo =
+        StreamInfo.getInfo(Producer.Fallback(ServiceList.YouTube.streamLHFactory.fromUrl(url)))
 
     /** The extractor's [Downloader] on OkHttp. */
     object OkDownloader : Downloader() {

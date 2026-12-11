@@ -651,6 +651,29 @@ second apart, then said the platform did not answer, and with the line
 back the play button played on and the words went. The 403 of an expired
 address (the streams asked for anew) was not brought about.
 
+**Videos made for kids**, reported by the owner on 2026-12-11: on the
+tablet every video said the platform did not answer. The extractor's
+answer had no stream at all (`Could not get any stream`): the platform
+refuses every video made for kids to the visionOS and Android VR clients
+("This video is not available"), while ordinary videos play; the iOS and
+Android clients are given them, but stop with 403 after about 2 MB with
+no proof-of-origin token. NewPipe has the same failure (NewPipe#14015,
+open), and Extractor 0.27.1 does not change it. The iOS producer client
+(`IOS_PRODUCER`, the one yt-dlp falls back to) is given them as H.264 up
+to 1080p and AAC, served to the end. `app/`: `player/Producer` (the
+request, the streams built as the extractor builds its own, and
+`Producer.Fallback`, the extractor's YouTube stream extractor with those
+streams added when visionOS gave none), `Extractor.streamInfo` through it,
+`Media.streams` and `Media.source` taking its addresses with its user
+agent. Checked on the tablet's own line with the new build's classes run
+beside the installed app (nothing installed): two kids videos get six
+heights up to 1080p and an AAC sound from the producer, an ordinary one
+still the visionOS streams. Checked on the emulator: a two-hour Nick Jr.
+video plays at 1080p for nearly five minutes, and resumes and plays at 72
+of its 119 minutes. A daily `job-timer` job on MONOLITH
+(`newpipe-kids-fix`) reports when NewPipe moves on it. When the platform
+closes this client too, `Producer` is the one file to rebuild.
+
 ### 6e. The player's modes, screens and history [§7.1.1]
 
 Asked by the owner on 2026-11-02: a block list and an allow list of

@@ -844,7 +844,12 @@ and Android clients' separate streams stop with 403 after the first
 megabytes without such a token, a second or two of 1080p, so a picture
 alone or a sound is taken only from the visionOS client; when its request
 fails, the extractor goes on without it, and the video plays in the
-streams that carry their own sound (2026-12-08). Every stream is asked for
+streams that carry their own sound (2026-12-08). A video made for kids is
+refused to the visionOS client ("This video is not available", since
+2026-12-11): when that client gives no picture alone or no sound, the
+player asks the platform's iOS producer client itself (`Producer`), whose
+H.264 pictures up to 1080p and AAC sound are served to the end without a
+token, and fetches them with that client's user agent. Every stream is asked for
 in ranges of 10 MiB, each opened as the last is read out
 (`core/.../net/Ranges`, `RangedDataSource`): the platform cuts short a
 request with no range and paces one with no end at about twice the
